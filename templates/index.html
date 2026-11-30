@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>舟游 · 智慧旅行规划</title>
+<style>
+  :root {
+    --bg: #0f1419; --card: #1a2129; --ink: #e6e1d6;
+    --accent: #c9a96e; --dim: #6b7280; --err: #d96b6b;
+    --bar-bg: #2a333d; --bar-fill: linear-gradient(90deg, #c9a96e, #8a6f3f);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh;
+    background-image: radial-gradient(ellipse at top, #1c2530 0%, #0f1419 60%);
+  }
+  header { text-align: center; padding: 48px 16px 24px; }
+  header h1 { margin: 0; font-size: 2.2rem; letter-spacing: 0.3em; color: var(--accent); }
+  header p  { margin: 8px 0 0; color: var(--dim); font-size: 0.9rem; }
+  main { max-width: 720px; margin: 0 auto; padding: 0 16px 80px; }
+
+  /* 表单 */
+  form.card { background: var(--card); border-radius: 8px; padding: 24px; border: 1px solid #2d3640; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field label { display: block; font-size: 0.78rem; color: var(--dim); margin-bottom: 4px; }
+  .field input {
+    width: 100%; padding: 10px 12px; border-radius: 4px;
+    border: 1px solid #3a4552; background: #0f1419; color: var(--ink);
+    font-family: inherit; font-size: 0.95rem;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+  button#go {
+    width: 100%; margin-top: 18px; padding: 12px; font-size: 1rem;
+    background: var(--accent); color: #1a2129; border: none; border-radius: 4px;
+    cursor: pointer; font-weight: 700; letter-spacing: 0.15em;
+    transition: filter .15s;
+  }
+  button#go:hover { filter: brightness(1.08); }
+  button#go:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* 进度条 */
+  .progress-wrap { margin-top: 24px; display: none; }
+  .progress-wrap.visible { display: block; }
+  .progress-bar { height: 8px; background: var(--bar-bg); border-radius: 4px; overflow: hidden; }
+  .progress-fill {
+    height: 100%; width: 0%; background: var(--bar-fill);
+    transition: width .35s ease;
+  }
+  .progress-text { margin-top: 6px; font-size: 0.85rem; color: var(--dim); }
+
+  /* 打字机区 */
+  .typer {
+    margin-top: 20px; padding: 16px; min-height: 48px;
+    background: var(--card); border-radius: 6px; border: 1px solid #2d3640;
+    font-size: 0.92rem; line-height: 1.7; white-space: pre-wrap; display: none;
+  }
+  .typer.visible { display: block; }
+
+  /* 结果卡 */
+  .result-card {
+    margin-top: 20px; padding: 24px; background: var(--card);
+    border-radius: 8px; border: 1px solid var(--accent); display: none;
+  }
+  .result-card.visible { display: block; }
+  .result-card h2 { margin: 0 0 12px; color: var(--accent); font-size: 1.1rem; letter-spacing: 0.2em; }
+  .day-block { border-left: 2px solid var(--accent); padding: 8px 0 8px 16px; margin: 10px 0; }
+  .day-block h3 { margin: 0 0 6px; font-size: 0.95rem; }
+  .spot-list { margin: 0; padding-left: 18px; font-size: 0.88rem; color: #c9c3b7; }
+  .spot-list li { margin: 3px 0; }
+  .summary { font-size: 0.85rem; color: var(--dim); margin-top: 12px; }
+
+  /* 错误 */
+  .err-box {
+    margin-top: 16px; padding: 12px 16px; background: #2a1a1a;
+    border: 1px solid var(--err); border-radius: 4px; color: var(--err);
+    display: none; font-size: 0.88rem;
+  }
+  .err-box.visible { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>舟 · 游</h1>
+  <p>智慧旅行规划 · AI 协作契约 S1</p>
+</header>
+<main>
+  <form class="card" id="planForm" autocomplete="off">
+    <div class="grid">
+      <div class="field">
+        <label>出发地 origin</label>
+        <input name="origin" id="origin" value="杭州" required>
+      </div>
+      <div class="field">
+        <label>目的地 destination</label>
+        <input name="destination" id="destination" value="成都" required>
+      </div>
+      <div class="field">
+        <label>天数 days (1–7)</label>
+        <input name="days" id="days" type="number" min="1" max="7" value="5" required>
+      </div>
+      <div class="field">
+        <label>人数 people</label>
+        <input name="people" id="people" type="number" min="1" value="2" required>
+      </div>
+      <div class="field">
+        <label>总预算 total_budget (元)</label>
+        <input name="total_budget" id="total_budget" type="number" min="1" value="8000" required>
+      </div>
+    </div>
+    <button type="submit" id="go">开 始 规 划</button>
+  </form>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText">准备中...</div>
+  </div>
+
+  <div class="typer" id="typer"></div>
+  <div class="err-box" id="errBox"></div>
+  <div class="result-card" id="resultCard"></div>
+</main>
+
+<script>
+(() => {
+  const form       = document.getElementById('planForm');
+  const btn        = document.getElementById('go');
+  const pWrap      = document.getElementById('progressWrap');
+  const pFill      = document.getElementById('progressFill');
+  const pText      = document.getElementById('progressText');
+  const typer      = document.getElementById('typer');
+  const errBox     = document.getElementById('errBox');
+  const resultCard = document.getElementById('resultCard');
+
+  // 进度条：3 条 processing 对应 0→30→60→90，done 后拉满 100
+  const TOTAL_PROCESSING = 3;
+  let processingCount = 0;
+
+  function showErr(msg) {
+    errBox.textContent = msg;
+    errBox.classList.add('visible');
+  }
+  function clearErr() { errBox.classList.remove('visible'); errBox.textContent=''; }
+
+  function renderItinerary(it) {
+    let html = `<h2>✦ ${it.origin} → ${it.destination} · ${it.days.length} 天行程 ✦</h2>`;
+    for (const d of it.days) {
+      html += `<div class="day-block"><h3>Day ${d.day} · ${d.date}</h3><ul class="spot-list">`;
+      for (const s of d.spots) {
+        const t = s.ticket ? `（门票 ¥${s.ticket}）` : '（免票）';
+        html += `<li>${s.name} · 约 ${s.duration_h}h ${t}</li>`;
+      }
+      html += `</ul></div>`;
+    }
+    html += `<div class="summary">`
+          + `预算 上限 ¥${it.budget_summary.total} / 估算 ¥${it.budget_summary.estimated}　|　共 ${it.people} 人`
+          + `</div>`;
+    resultCard.innerHTML = html;
+    resultCard.classList.add('visible');
+  }
+
+  // 打字机：逐字追加（接收纯文本，S5 换真数据不改）
+  function typeInto(el, text) {
+    return new Promise(resolve => {
+      el.textContent = '';
+      el.classList.add('visible');
+      let i = 0;
+      const timer = setInterval(() => {
+        if (i >= text.length) { clearInterval(timer); resolve(); return; }
+        el.textContent += text.charAt(i++);
+      }, 30);
+    });
+  }
+
+  // --- SSE 核心 ---
+  let es = null;
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearErr();
+    resultCard.classList.remove('visible');
+    typer.classList.remove('visible'); typer.textContent = '';
+    pFill.style.width = '0%';
+    processingCount = 0;
+
+    const params = new URLSearchParams();
+    // 【修正①】URLSearchParams 内置编码，禁止手动 encodeURIComponent —— 否则中文双重编码乱码
+    for (const f of ['origin','destination','days','people','total_budget']) {
+      const v = document.getElementById(f).value.trim();
+      params.append(f, v);
+    }
+
+    btn.disabled = true;
+    pWrap.classList.add('visible');
+
+    const url = `/api/stream?${params.toString()}`;
+    es = new EventSource(url);
+
+    es.onmessage = (ev) => {
+      let data;
+      try { data = JSON.parse(ev.data); }
+      catch { return; }
+
+      const { status, key, msg } = data;
+
+      // §3.1 铁律：result/done 后关闭连接
+      if (status === 'result' && key === 'done') {
+        es.close();
+        pFill.style.width = '100%';
+        pText.textContent = '规划完成';
+        renderItinerary(msg);
+        btn.disabled = false;
+        return;
+      }
+
+      if (status === 'processing') {
+        processingCount++;
+        const pct = Math.min(100, Math.round(processingCount / TOTAL_PROCESSING * 90));
+        pFill.style.width = pct + '%';
+        pText.textContent = msg || `阶段 ${processingCount}/${TOTAL_PROCESSING}`;
+        // 【修正②】调用打字机渲染 processing 阶段消息 —— 原方案漏此行，死代码
+        typeInto(typer, msg || `阶段 ${processingCount}/${TOTAL_PROCESSING}`);
+      }
+    };
+
+    // §3.1 铁律：onerror 先 close 再提示，防止 EventSource 自动重连风暴
+    es.onerror = () => {
+      es.close();
+      btn.disabled = false;
+      // EventSource 收不到 400 响应体，用 fetch 补取错误消息
+      fetch(url)
+        .then(r => r.json().catch(() => ({ msg: `HTTP ${r.status}` })))
+        .then(j => showErr(j.msg || '连接中断'))
+        .catch(() => showErr('连接中断'));
+    };
+  });
+})();
+</script>
+</body>
+</html>
