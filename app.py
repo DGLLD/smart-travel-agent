@@ -6,6 +6,8 @@ import json
 import time
 from flask import Flask, Response, request, render_template
 
+import llm_gateway
+
 app = Flask(__name__)
 
 # ---------- 参数校验 ----------
@@ -57,41 +59,6 @@ def validate_params(args):
     return True, None
 
 
-# ---------- 假数据行程 ----------
-def _fake_itinerary(origin, destination, days, people, total_budget):
-    """返回 §3.1 done 事件 msg 携带的完整行程 JSON"""
-    spot_pool = [
-        {"name": "宽窄巷子", "duration_h": 3, "ticket": 0},
-        {"name": "武侯祠",   "duration_h": 2, "ticket": 55},
-        {"name": "锦里",     "duration_h": 2, "ticket": 0},
-        {"name": "杜甫草堂", "duration_h": 2, "ticket": 50},
-        {"name": "都江堰",   "duration_h": 4, "ticket": 80},
-        {"name": "青城山",   "duration_h": 5, "ticket": 100},
-        {"name": "熊猫基地", "duration_h": 4, "ticket": 55},
-        {"name": "春熙路",   "duration_h": 3, "ticket": 0},
-    ]
-    days_plan = []
-    for i in range(days):
-        a = spot_pool[i % len(spot_pool)]
-        b = spot_pool[(i + 2) % len(spot_pool)]
-        days_plan.append({
-            "day": i + 1,
-            "date": f"2026-12-{(i * 2 + 1) % 28 + 1:02d}",
-            "spots": [a, b],
-        })
-    return {
-        "origin": origin,
-        "destination": destination,
-        "days": days_plan,
-        "budget_summary": {
-            "total": total_budget,
-            "estimated": total_budget - 200,
-            "currency": "CNY",
-        },
-        "people": people,
-    }
-
-
 # ---------- SSE 生成器 ----------
 def generate_stream(origin, destination, days, people, total_budget):
     def emit(status, key, msg):
@@ -106,8 +73,8 @@ def generate_stream(origin, destination, days, people, total_budget):
     yield emit("processing", "budget",   "估算预算明细...")
     time.sleep(0.6)
 
-    # 1 条 done 事件
-    itinerary = _fake_itinerary(origin, destination, days, people, total_budget)
+    # 1 条 done 事件 —— 行程由 llm_gateway 统一入口生成（S2 LLM 封装层）
+    itinerary = llm_gateway.call("fast", origin, destination, days, people, total_budget)
     yield emit("result", "done", itinerary)
 
 
