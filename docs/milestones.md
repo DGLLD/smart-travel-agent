@@ -82,3 +82,57 @@
 - **坑 4**：C-P01 边界正例意图测"恰等 240 min 应通过（> 语义）"，但坐标 lng=100.72 按赤道因子算的 80 km 实际在 lat30 只有 ≈69.4 km → 208 min，边界语义完全没被测试保护。→ **规律：浮点坐标凑不出精确边界值，边界语义（> vs ≥）必须用 monkeypatch 锁死被测函数（这里是 `validator._haversine_km`），让它返回精确值，才能精确覆盖 > / ≥ 的分支差异；不要指望坐标手工凑对，用 monkeypatch**。
 
 ---
+
+## S4（D4）：状态机编排（5 节点 + 条件回退 ≤3 次）
+
+**四要素设计说明**
+
+- **解决了什么问题**：把"校验引擎是纯函数"这个孤立组件装进 LangGraph StateGraph 五节点状态机里——init 后先路由判定（days 越界走 ask/clarify 追问卡，不浪费后续节点算力），合法参数才走 init→scan→rank→pick_day→compose→done 主管线；error 通道在 S3 埋好的钩子上**实际接线完成**（技术故障 → `key=technical_failure, status=error`，前端红色错误箱），与业务无解（`key=no_solution, status=result`，前端"无法规划"卡）严格分流，两者均 `es.close()` 但语义完全不同。回退计数锁死 3 次——校验失败 3 轮后强制吐出 `no_solution`，不允许无限重试
+- **怎么实现的**：三层协作——(1) `planner.py` 是核心：LangGraph 1.2.24 StateGraph + TypedDict State + `Annotated[list, operator.add]` reducer（LangGraph 多节点 list 字段累积的标准写法，否则前序 processing 事件会被覆盖），5 节点均为纯函数（输入 State dict → 返回增量 update dict），SSE 发帧逻辑集中在 `run()` 里逐 step 取 `sse_events` 发出，节点内部零 SSE 代码；三个条件边 router（`route_after_init` / `route_after_scan` / `route_after_pick_day`）负责 ask/error/compose/retry/no_solution 五分叉，回退是 `path="retry"` → 路由回 scan 重调 `llm_gateway.call()`；(2) `app.py` `validate_params` days 越界放行（不再 400），其余 400 规则保持不变（people 缺失/非整数/<1、origin/destination 长度超限、total_budget 非整数仍 HTTP 400 不进 SSE）；(3) `templates/index.html` 三处微调——days 删 `min/max`（浏览器原生校验会拦截 days=9，导致后端 ask 流程永远触达）、people 删 `required` + JS submit 层空值补 `"1"`（§3.2 "缺省按 1"表单端落地）、SSE onmessage 新增 ask/no_solution/error 三个分支各触发 `es.close()`
+- **代价是什么**：新增 planner.py ~260 行（含 dict→DailyPlan 转换层、LangGraph 图构建、run() 入口）；LangGraph 引入约 32 个新依赖（`pip show langgraph` 显示 requires: langchain-core, langgraph-checkpoint, langgraph-prebuilt, langgraph-sdk, pydantic, xxhash —— 间接依赖约 26 个，总体积 ~50 MB），**§5 合规**（非 ORM/前端框架/向量库三类禁止项）；前端遗留小瑕疵（见下）；scan 节点的 processing 事件在 LLM 调用**完成后**才发出（节点式 emit 的固有取舍，事件顺序正确即可）
+- **怎么验证**：(1) `python -m pytest -v` → **64 passed / 0 failed**（校验引擎零改动，基线不破）；(2) curl `origin=hz&destination=cd&days=5&people=2&total_budget=1` → 实测 11 帧（人工逐帧核对，原文见下方"实测证据"）：init→scan→rank→pick_day(第 1 次回退：预算超支 总计 4990 > 预算 1)→scan→rank→pick_day(第 2 次回退)→scan→rank→pick_day(第 3 次回退)→result/no_solution（"已尝试 3 次仍无法满足约束…请调整预算（当前 ¥1）…"）——回退恰好 3 次后强制终止，走 result 通道而非 error，验收标准核心达成；(3) curl days=9 → 仅 1 帧 ask/clarify 立即终止（route_after_init 第一帧拦截，不白跑 scan/rank）；(4) curl people=abc → HTTP 400 + `{"key":"plan","status":"error","msg":"people 必须是整数"}`（400 规则未破）；(5) 浏览器 days=9 提交 → 第一帧 ask/clarify + 追问卡弹出 + 提交按钮解锁 + 修改 days=5 重提走通 done；(6) 浏览器 people 留空 + budget=8000 → 正常渲染结果卡（JS 补默认 1 生效，杭州→成都 5 天行程）；(7) 技术故障注入：`llm_gateway.call` 故意抛 RuntimeError → curl 收到 error/technical_failure，页面红色错误箱（与 no_solution 的"无法规划"卡严格区分）；还原后正常预算用例仍走通 done
+
+**实测证据（人工 2026-12-02 00:15，curl.exe 逐帧原文）**
+
+命令：`curl.exe -sN "http://127.0.0.1:5000/api/stream?origin=hz&destination=cd&days=5&people=2&total_budget=1"`
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 1 次回退 ：预算超支: 总计 4990 > 预算 1"}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 2 次回退 ：预算超支: 总计 4990 > 预算 1"}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 3 次回退 ：预算超支: 总计 4990 > 预算 1"}
+
+data: {"status": "result", "key": "no_solution", "msg": "已尝试 3 次仍无法满足约束（最近失败：预算超支: 总计 4990 > 预算 1）。请调整预算（当前 ¥1）或天数/人数后重试。"}
+```
+
+核对结论：11 帧序列与验证(2)声称一致；回退恰好 3 次（≤3 上限）；no_solution 走 result 通道（status=result），与 error 通道严格分流；无 done 帧。
+
+**踩坑 → 学到**
+
+- **坑 1**（前端拦截）：HTML `<input type="number" min="1" max="7">` 的浏览器原生校验会在表单提交前直接拦截 days=9，`required` 会拦截 people 空值——后端 `route_after_init` 和 JS `people || "1"` 的逻辑全部躺在代码里永远触达不了。→ **规律：后端负责业务语义校验（days 1-7 是业务规则），前端 input 的 min/max/required 只能做纯格式约束（类型/长度），不能锁死业务取值范围——否则后端 ask 追问卡、前端空值补默认这类"后端可控"的优雅降级路径会被浏览器硬拦截，只能改成硬弹原生校验提示。表单端 min/max/required 应只设不影响 SSE 事件语义的范围，业务合法性交给后端 + SSE ask 通道处理**
+- **坑 2**（LangGraph reducer）：LangGraph State 里 list 字段的默认 update 行为是**整列表覆盖**（`state["sse_events"]` 变成节点 return 的新 list），不是追加。如果 5 个节点都 `return {"sse_events": [新事件]}`，最后只有最后一个节点的事件能留存。→ **规律：LangGraph 多节点累积字段（事件流、日志、并行分支合并）必须用 `Annotated[list, operator.add]` 声明 reducer——这是 LangGraph 文档里"Standard State Updates"章节的核心写法，别凭直觉写 list 默认值**
+- **坑 3**（注入测试请求的双重合法性）：要测 error 通道 `technical_failure`，得先让请求**合法进入管线**（否则 validate_params 在 Flask 层就返回 400，根本走不到 scan 节点的 try/except）。`people=abc`、`days=9` 这种"故意非法"的请求只能测 400 和 ask 通道，测不到 error。→ **规律：测 error 通道这种"管线内部故障"，必须用合法参数绕过 Flask 层的 400 拦截，然后在模块级网关入口 `call()` 内临时插入 raise 并保存，由 Flask debug reloader 自动重载使注入生效；测毕 `git checkout -- llm_gateway.py` 还原复测**（monkey-patch 是 S2 降级路径测试用过的方法，可保留为补充说明，但不得写成本次 S4 验证(7) 的实际手段——本次实际手段为文件注入 + reloader 热重载）
+
+**遗留小项（留 S8）**
+
+1. 进度状态行多条 msg 字符叠加显示成乱码（打字机实现问题）
+2. Mock 日期跳天（Day1=12-02 / Day2=12-04，S1 遗留）
+3. milestones S3 节"实测数字"行与模板轻微出入（S3 遗留）
+4. 规则 C 系数 3.0 是否入 spec 待人工定（S3 遗留）
+
+---

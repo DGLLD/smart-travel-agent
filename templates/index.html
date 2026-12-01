@@ -7,7 +7,7 @@
   :root {
     --bg: #0f1419; --card: #1a2129; --ink: #e6e1d6;
     --accent: #c9a96e; --dim: #6b7280; --err: #d96b6b;
-    --bar-bg: #2a333d; --bar-fill: linear-gradient(90deg, #c9a96e, #8a6f3f);
+    --warn: #c9a96e; --bar-bg: #2a333d; --bar-fill: linear-gradient(90deg, #c9a96e, #8a6f3f);
   }
   * { box-sizing: border-box; }
   body {
@@ -70,19 +70,43 @@
   .spot-list li { margin: 3px 0; }
   .summary { font-size: 0.85rem; color: var(--dim); margin-top: 12px; }
 
-  /* 错误 */
+  /* 错误（技术故障） */
   .err-box {
     margin-top: 16px; padding: 12px 16px; background: #2a1a1a;
     border: 1px solid var(--err); border-radius: 4px; color: var(--err);
     display: none; font-size: 0.88rem;
   }
   .err-box.visible { display: block; }
+
+  /* 无解（业务分支，不是技术故障） */
+  .no-solution-box {
+    margin-top: 16px; padding: 16px 20px; background: #1f1d15;
+    border: 1px solid var(--warn); border-radius: 4px; color: #c9a96e;
+    display: none; font-size: 0.88rem;
+  }
+  .no-solution-box.visible { display: block; }
+  .no-solution-box h3 { margin: 0 0 8px; font-size: 0.95rem; letter-spacing: 0.1em; color: var(--warn); }
+
+  /* 追问卡片（ask/clarify） */
+  .ask-card {
+    margin-top: 16px; padding: 16px 20px; background: #1d1f2a;
+    border: 1px solid #3a4552; border-radius: 4px; color: var(--ink);
+    display: none; font-size: 0.88rem;
+  }
+  .ask-card.visible { display: block; }
+  .ask-card h3 { margin: 0 0 8px; font-size: 0.95rem; letter-spacing: 0.1em; color: #8ab4f8; }
+  .ask-card button {
+    margin-top: 10px; padding: 6px 14px; font-size: 0.82rem;
+    background: #3a4552; color: var(--ink); border: none; border-radius: 3px;
+    cursor: pointer; letter-spacing: 0.08em;
+  }
+  .ask-card button:hover { background: #4a5562; }
 </style>
 </head>
 <body>
 <header>
   <h1>舟 · 游</h1>
-  <p>智慧旅行规划 · AI 协作契约 S1</p>
+  <p>智慧旅行规划 · AI 协作契约 S4</p>
 </header>
 <main>
   <form class="card" id="planForm" autocomplete="off">
@@ -97,11 +121,12 @@
       </div>
       <div class="field">
         <label>天数 days (1–7)</label>
-        <input name="days" id="days" type="number" min="1" max="7" value="5" required>
+        <input name="days" id="days" type="number" value="5" required>
       </div>
       <div class="field">
+        <!-- S4 改动：people 默认值 2 → 1（§3.2 "缺省按 1" 自 S4 起生效，表单端补默认值） -->
         <label>人数 people</label>
-        <input name="people" id="people" type="number" min="1" value="2" required>
+        <input name="people" id="people" type="number" min="1" value="1">
       </div>
       <div class="field">
         <label>总预算 total_budget (元)</label>
@@ -117,23 +142,27 @@
   </div>
 
   <div class="typer" id="typer"></div>
+  <div class="ask-card" id="askCard"></div>
+  <div class="no-solution-box" id="noSolutionBox"></div>
   <div class="err-box" id="errBox"></div>
   <div class="result-card" id="resultCard"></div>
 </main>
 
 <script>
 (() => {
-  const form       = document.getElementById('planForm');
-  const btn        = document.getElementById('go');
-  const pWrap      = document.getElementById('progressWrap');
-  const pFill      = document.getElementById('progressFill');
-  const pText      = document.getElementById('progressText');
-  const typer      = document.getElementById('typer');
-  const errBox     = document.getElementById('errBox');
-  const resultCard = document.getElementById('resultCard');
+  const form        = document.getElementById('planForm');
+  const btn         = document.getElementById('go');
+  const pWrap       = document.getElementById('progressWrap');
+  const pFill       = document.getElementById('progressFill');
+  const pText       = document.getElementById('progressText');
+  const typer       = document.getElementById('typer');
+  const errBox      = document.getElementById('errBox');
+  const resultCard  = document.getElementById('resultCard');
+  const askCard     = document.getElementById('askCard');
+  const noSolutionBox = document.getElementById('noSolutionBox');
 
-  // 进度条：3 条 processing 对应 0→30→60→90，done 后拉满 100
-  const TOTAL_PROCESSING = 3;
+  // 进度条：按 processing 事件数动态推进（S4 有 5 节点 + 可能回退，取当前/5 作为进度比）
+  const TOTAL_STAGES = 5;
   let processingCount = 0;
 
   function showErr(msg) {
@@ -141,6 +170,18 @@
     errBox.classList.add('visible');
   }
   function clearErr() { errBox.classList.remove('visible'); errBox.textContent=''; }
+  function clearAllResultAreas() {
+    clearErr();
+    noSolutionBox.classList.remove('visible');
+    noSolutionBox.textContent = '';
+    askCard.classList.remove('visible');
+    askCard.innerHTML = '';
+    resultCard.classList.remove('visible');
+    typer.classList.remove('visible');
+    typer.textContent = '';
+    pFill.style.width = '0%';
+    processingCount = 0;
+  }
 
   function renderItinerary(it) {
     let html = `<h2>✦ ${it.origin} → ${it.destination} · ${it.days.length} 天行程 ✦</h2>`;
@@ -159,7 +200,7 @@
     resultCard.classList.add('visible');
   }
 
-  // 打字机：逐字追加（接收纯文本，S5 换真数据不改）
+  // 打字机
   function typeInto(el, text) {
     return new Promise(resolve => {
       el.textContent = '';
@@ -177,16 +218,12 @@
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    clearErr();
-    resultCard.classList.remove('visible');
-    typer.classList.remove('visible'); typer.textContent = '';
-    pFill.style.width = '0%';
-    processingCount = 0;
+    clearAllResultAreas();
 
     const params = new URLSearchParams();
-    // 【修正①】URLSearchParams 内置编码，禁止手动 encodeURIComponent —— 否则中文双重编码乱码
     for (const f of ['origin','destination','days','people','total_budget']) {
-      const v = document.getElementById(f).value.trim();
+      let v = document.getElementById(f).value.trim();
+      if (f === 'people' && v === '') v = '1';   // S4 "缺省按 1"（§3.2）
       params.append(f, v);
     }
 
@@ -203,7 +240,7 @@
 
       const { status, key, msg } = data;
 
-      // §3.1 铁律：result/done 后关闭连接
+      // === result/done：正常完成（§3.1 铁律：result 后 es.close()） ===
       if (status === 'result' && key === 'done') {
         es.close();
         pFill.style.width = '100%';
@@ -213,25 +250,65 @@
         return;
       }
 
+      // === result/no_solution：业务无解（§3.1 铁律：result 后 es.close()） ===
+      // 修正 5：这是 result 不是 error —— 业务无解是正常分支
+      if (status === 'result' && key === 'no_solution') {
+        es.close();
+        pFill.style.width = '100%';
+        pText.textContent = '无法规划';
+        noSolutionBox.innerHTML = `<h3>无法规划本次行程</h3><div>${msg}</div>`;
+        noSolutionBox.classList.add('visible');
+        btn.disabled = false;
+        return;
+      }
+
+      // === ask/clarify：追问（修正 6：收到后 es.close()，用户改参数重提） ===
+      if (status === 'ask' && key === 'clarify') {
+        es.close();
+        pWrap.classList.remove('visible');
+        askCard.innerHTML = `<h3>需要更多信息</h3><div>${msg}</div><button onclick="document.getElementById('days').focus();">重新填写</button>`;
+        askCard.classList.add('visible');
+        btn.disabled = false;
+        return;
+      }
+
+      // === error/technical_failure：技术故障（§X 语义约束 2：error 通道接于 S4） ===
+      // 与 no_solution 严格区分：这是技术问题不是业务无解
+      if (status === 'error') {
+        es.close();
+        pWrap.classList.remove('visible');
+        showErr(msg);
+        btn.disabled = false;
+        return;
+      }
+
+      // === processing：正常进度 ===
       if (status === 'processing') {
         processingCount++;
-        const pct = Math.min(100, Math.round(processingCount / TOTAL_PROCESSING * 90));
+        // 动态进度：当前节点数/总节点数 * 90（留 10% 给 done）
+        const pct = Math.min(90, Math.round(processingCount / TOTAL_STAGES * 90));
         pFill.style.width = pct + '%';
-        pText.textContent = msg || `阶段 ${processingCount}/${TOTAL_PROCESSING}`;
-        // 【修正②】调用打字机渲染 processing 阶段消息 —— 原方案漏此行，死代码
-        typeInto(typer, msg || `阶段 ${processingCount}/${TOTAL_PROCESSING}`);
+        pText.textContent = msg || `阶段 ${processingCount}`;
+        typeInto(typer, msg || `阶段 ${processingCount}`);
       }
     };
 
-    // §3.1 铁律：onerror 先 close 再提示，防止 EventSource 自动重连风暴
+    // onerror：EventSource 收不到 400 响应体，用 fetch 补取
     es.onerror = () => {
       es.close();
       btn.disabled = false;
-      // EventSource 收不到 400 响应体，用 fetch 补取错误消息
       fetch(url)
         .then(r => r.json().catch(() => ({ msg: `HTTP ${r.status}` })))
-        .then(j => showErr(j.msg || '连接中断'))
-        .catch(() => showErr('连接中断'));
+        .then(j => {
+          // S4 起：HTTP 400 仍是参数校验错误（不进 SSE）
+          // 用红色错误箱显示（不是 ask 也不是 no_solution）
+          showErr(j.msg || '连接中断');
+          pWrap.classList.remove('visible');
+        })
+        .catch(() => {
+          showErr('连接中断');
+          pWrap.classList.remove('visible');
+        });
     };
   });
 })();
