@@ -62,3 +62,23 @@
 - **坑 3**（设计侧）："客户端内部异常"这种不可能从外部触发的路径，靠改源码 + Flask stat reloader 自动重启来触发，恢复时又得重启——比 monkey-patch 方法抛 RuntimeError 麻烦得多且容易漏恢复。→ **规律：测"Mock 自身异常""真实 LLM 超时"这类降级路径，用 `unittest.mock.patch` 或 Python 直接 monkey-patch 临时替换目标方法抛异常，测试完在 finally 里恢复——比改源码 + 重启 Flask 干净、可重复**
 
 ---
+
+## S3（D3）：校验引擎 + pytest 单测
+
+**四要素设计说明**
+
+- **解决了什么问题**：把 LLM 行程输出装进确定性的代码校验里 —— 用纯 Python 三规则（预算/时间碰撞/路线可行）判定 LLM propose 的行程是否可执行，为 S4 状态机编排提供机读的 pass/fail 信号与失败明细（§1 核心目标"模型 propose，代码 dispose"的第一块实装）
+- **怎么实现的**：validator.py 是零 LLM 依赖的纯 Python 模块 —— 三个独立规则函数（check_budget / check_time_conflict / check_route_feasibility）各返回结构化 dict，总入口 validate_itinerary 串联后返回 ValidationResult dataclass。§3.3 口径数字全部固化为命名常量（DAILY_LOCAL_TRANSPORT=50, DAILY_FOOD_PER_PERSON=100），代码与 spec 数字逐字对齐（§3.3 末注铁律）。规则 B 碰撞判定采用修正后公式 `(start_j - 30) < end_i`（去除 `AND start_j > start_i`），同时开演必撞。规则 C 用 Haversine 公式算单日景点两两最大直线距离 × 3 min/km（人工拍板的换算系数），阈值 240 min。test_validator.py 60 条计数用例（40 错 + 20 正）按 A/B/C 三规则分组 + 基线公共参数构造，每条推导基于完整算式；另附 4 条独立结构断言（城际只计一次 × 1、常量与 spec 一致 × 1、规则 C 边界精确值 monkeypatch × 2）
+- **代价是什么**：2 个新文件（~290 行引擎 + ~490 行测试），app.py/llm_gateway.py 零侵入；§3.3 口径与规则 C 换算系数均固化为代码常量，后续 spec 更新需同步改代码（这是 §3.3 末注要求的正约束，不是额外代价）；规则 C 换算系数未补入 spec 正文（按人工决定）
+- **怎么验证**：(1) 仓库根目录 `python -m pytest -v` 连续运行两次 —— 均 64 passed、0 failed、数字一致（满足"一行命令可重复运行"验收）；(2) 人工抽查 40 错例全部检出 → 检出率 100%，20 正例零误报 → 误报率 0%（§6 S3 行产出数字）；(3) 确认 validator.py 无任何 import llm_gateway / flask / requests → 零 LLM 依赖（§2 铁律）；(4) git status 确认 app.py / llm_gateway.py / templates/index.html 无任何改动（§4 裁决）；(5) pytest 版本 9.2.0 记录；(6) V1–V10 自测点全部通过（含 C-P01 边界内侧坐标 + 新增 2 条 monkeypatch 边界断言精确锁死 `>` 语义）
+
+**实测数字**：pytest 9.2.0，40/40 检出（100%），0/20 误报（0%），独立断言 4 条（monkeypatch 边界 × 2 + 城际只计一次 × 1 + 常量一致性 × 1），总计 64 passed / 0 failed
+
+**踩坑 → 学到**
+
+- **坑 1**：规则 C 测试用例的经纬度坐标用简单 lng 差近似（以为 1°=111 km），但纬度 30° 处 cos(30°)≈0.866 折减，实际 1°≈96.41 km —— 导致 4 条"应超 240 min"的错例全部通过。→ **规律：测 Haversine / 球面距离时，必须用目标纬度处的实际换算系数，别用赤道 111 km/° 简化；写测试前先用验证函数算一遍精确距离，再填坐标**。可用 `python -c "from validator import _haversine_km; ..."` 快速得到精确坐标。
+- **坑 2**：人工首次提交的规则 B 伪代码有漏判（start_j == start_i 时 AND start_j > start_i 恒假），必须由第二人复核规则才能发现。→ **规律：判定逻辑的"同时发生""恰好相等"这类边界，写伪代码时极易漏掉，写完后必须做"反向思维"——如果两个对象完全相同（时间/坐标/数值），判定还能触发吗？能的话就对**。
+- **坑 3**：测试代码中把引擎常量（DAILY_FOOD=1000, DAILY_LOCAL_TRANSPORT=500）作为测试输入来"构造失败用例"，违反了 §3.3 末注"禁止代码与口径不一致" —— 常量应该是引擎的固有属性，不是用例的可变输入。→ **规律：测试用例应通过业务输入（ticket/days/people/total_budget）构造边界，通过改常量构造失败是"污染被测对象的内部状态"，不是真测试；一旦引擎常量被改了，所有用例的推导基线全崩**。
+- **坑 4**：C-P01 边界正例意图测"恰等 240 min 应通过（> 语义）"，但坐标 lng=100.72 按赤道因子算的 80 km 实际在 lat30 只有 ≈69.4 km → 208 min，边界语义完全没被测试保护。→ **规律：浮点坐标凑不出精确边界值，边界语义（> vs ≥）必须用 monkeypatch 锁死被测函数（这里是 `validator._haversine_km`），让它返回精确值，才能精确覆盖 > / ≥ 的分支差异；不要指望坐标手工凑对，用 monkeypatch**。
+
+---
