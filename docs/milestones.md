@@ -164,3 +164,115 @@ data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destinati
 - **坑 2**（EventSource Response 标签不缓存原始报文）：Chrome DevTools Network → text/event-stream → Response 标签默认只显示"连接已关闭"或截断后的内容，想看完整 SSE 原文得用 curl.exe -N 拉。→ **规律：SSE 流式接口的原文抓包用 curl.exe -N（Windows 上用 curl.exe 避免 PowerShell 的 curl alias 干扰），不要依赖浏览器 DevTools 的 EventSource Response 标签——它不缓存完整帧。如果要存证据，curl 输出重定向到文件再贴**
 
 ---
+
+## S6：RAG 建库（轻量版）+ destination 在库校验接线
+
+**四要素设计说明**
+
+- **解决了什么问题**：给舟游 AI 旅行规划系统两件事——(1) **目的地知识库**：JSON 结构化存储 5 城市 34 景点（含中英文名称、门票、坐标、游览时长、简介），BM25 简化版轻量检索 + 重排（零外部依赖）；(2) **在库校验接线**：`planner.node_init` 新增在库校验作为 init 层第一优先级——destination 不在库直接走 `result/no_solution`（业务无解通道），进 LLM 前终止、零 API 调用；知识库加载失败 fail-fast 抛 RuntimeError（禁止静默降级为空库，否则所有城市都变业务无解）
+- **怎么实现的**：三个新文件 + planner.py 四处最小改动——(1) `data/destinations.json` 是唯一数据源，5 城 × 6-8 景点 = 34 总景点，每景点 10 字段齐（name / name_en / category / ticket / duration_h / lat / lng / data_source / intro_cn / intro_en），其中 ticket / duration_h / lat / lng 四列来自公开权威渠道现查（高德地图坐标拾取 / 景区官网票务页 / 本地宝时长），名称与简介文案迁自旧项目 DGLLD/Smart-Travel-Recommendations，**完全不引入其代码和 API**（DeepSeek Key 硬编码在前端 JS 里，是 spec §5 Key 不得入库的反面做法）；(2) `destination_db.py` 模块级立即加载（fail-fast 抛 RuntimeError，v1 曾错误地 print stderr + 返回空 dict 已修正），`load_index` 返回 `(CITY_INDEX, CANONICAL_NAMES)` 两 tuple（删掉了从未使用的 spot_index 死代码），`is_known` 做 alias + case + strip 归一化查询，`retrieve` 是 BM25 简化版（`Counter` + `math.log` 手动算 IDF，名称权重 3x，category 标签命中加 0.3 bonus）**返回全部候选不截断**（v1 曾错误地 `return results[:top_k*4]` 语义欺骗已修正），`rerank` 从全部候选按 duration 匹配 + 门票方差 + category 平衡二次打分重选 top-5；(3) `planner.py` 改动四处——import 加 `import destination_db`（模块级加载立即抛）、`node_init` 在 days 越界前加在库校验（不在库直接 return 构造 no_solution 帧 + `path="no_solution"`）、`route_after_init` 新增 `path=="no_solution"` 分支返回 `"no_solution"`、`_build_graph` 的 init 后条件边 map 加 `"no_solution": END`；触发顺序严格为 **参数格式 400 → 在库校验 no_solution → days 越界 ask → 正常主管线**（业务无解优先级 > 参数可修正）
+- **代价是什么**：新增 4 文件（data/destinations.json ~350 行、destination_db.py ~180 行、eval_recall.py ~120 行、test_s6.py ~140 行），planner.py 净增 ~40 行；**零新 pip 依赖**（JSON / pathlib / collections / math 全标准库），§5 合规；ticket / duration / lat / lng 四字段来源公开数据（高德地图坐标 / 景区官网门票 / 本地宝时长），旧项目对应值只作交叉参考；重排对 Recall@5 的差值实测为 +0.000（BM25 简化版初检本身 Recall 已经很高 0.912，重排主要改善非 top-5 的排名分布，不改变 Recall@5 绝对值——recall 是命中数量比，top-5 集合不变则 recall 不变。见验收④ rerank 活性确认）；scan 节点 **未接入** retrieve/rerank 函数（属 S7 导览管线完整化，本次禁止超前）
+- **怎么验证**：(1) `python -m pytest -v` → **78 passed / 0 failed**（64 基线 + 14 新增，基线零回归）；(2) **验收①** destination 在库（成都）→ 5 帧完整流水线（init→scan→rank→compose→done），真实 LLM 产出 5 天行程（estimated=6730，日期 2025-06-01~05，15 景点），其中 **5 个与库内 name 逐字一致**（锦里古街 / 成都大熊猫繁育研究基地 / 春熙路 / 杜甫草堂 / 都江堰景区），**2 个为库内景点简称**（宽窄巷子 → 宽窄巷子历史文化区、武侯祠 → 武侯祠博物馆），**7 个为 LLM 自由生成**（人民公园 / 文殊院 / 青羊宫 / 灌县古城 / 金沙遗址博物馆 / 四川博物院 / 天府广场）——scan 接库属 S7，本组数字为 S7 接库收益的基线；(3) **验收②** destination 不在库（外星）→ **单帧** `data: {"status":"result","key":"no_solution","msg":"暂无法为「外星」生成行程——当前知识库仅支持：北京、成都、杭州、苏州、西安。请在上述城市中选择，或后续等待城市扩展。"}`，知识库顺序为 Unicode 排序（北京 / 成都 / 杭州 / 苏州 / 西安），零 LLM 调用（在 init 节点即终止，scan 都没进），不返回 HTTP 400；**补充验证** mock 模式下不在库输出与 s6_out.txt 逐字一致——校验层与 provider 无关；(4) **验收④ Recall@5 Rerank 前后对比**：`python eval_recall.py` 22 条 GT（5+5+5+4+3），五城 0.900/0.727/0.933/1.000/1.000，整体 0.912，重排差值 +0.000（见 s6_eval.txt 全文）；(5) **fail-fast 手测**：`Move-Item data/destinations.json → destination_json.bak` → `import destination_db` → RuntimeError `[destination_db] 知识库文件不存在: ... 这是技术故障...` → 还原文件 → 正常 import；(6) **验收⑤ 数据抽验（4 处门票 + 3 处坐标）**：**未执行，延后至 S7**（S6 优先跑通逻辑链路，票价/坐标在 scan 接库前不参与计算，数据保真属 S7 接库前置项）
+
+---
+
+**验收① 原文留档（destination 在库，s6_in.txt 为唯一依据）**
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "people": 2, "days": [...5 天完整行程...], "budget_summary": {"total": 8000, "estimated": 6730, "currency": "CNY"}}}
+```
+
+→ 5 帧正常流水线，15 景点中 5 个与库内 name 逐字一致、2 个为库内景点简称、7 个为 LLM 自由生成。7 个自由生成本次不扣分（scan 接库属 S7），作为 S7 接库收益的基线数字留存。
+
+---
+
+**验收② 原文留档（destination 不在库，s6_out.txt 为唯一依据）**
+
+```
+data: {"status": "result", "key": "no_solution", "msg": "暂无法为「外星」生成行程——当前知识库仅支持：北京、成都、杭州、苏州、西安。请在上述城市中选择，或后续等待城市扩展。"}
+```
+
+→ 单帧（1 行），status=result（业务无解，不是 error），key=no_solution，零 LLM 调用（stderr 无 RealClient 日志），不返回 HTTP 400。mock 模式下同一调用输出与 s6_out.txt 逐字一致——校验层（destination_db.is_known）与 LLM provider（mock/real）完全解耦，证明在库校验确实在进 LLM 前完成。
+
+**组合用例：在库校验优先于 days 追问（2026-12-03）**
+
+```
+PS E:\Workspace\smart-travel-agent> curl.exe -N "http://127.0.0.1:5000/api/stream?origin=%E6%9D%AD%E5%B7%9E&destination=%E5%A4%96%E6%98%9F&days=9&people=2&total_budget=8000"
+>>
+data: {"status": "result", "key": "no_solution", "msg": "暂无法为「外星」生成行程——当前知识库仅支 持：北京、成都、杭州、苏州、西安。请在上述城市中 选择，或后续等待城市扩展。"}
+```
+
+→ days=9（越界）+ destination=外星（不在库）并发输入时，输出单帧 no_solution，证实触发顺序为 400 → 在库校验 → days 追问。
+
+---
+
+**验收④ Recall@5 Rerank 前后对比（s6_eval.txt 全文）**
+
+```
+📌 成都  初检=0.900  重排=0.900  差值=+0.000
+📌 北京  初检=0.727  重排=0.727  差值=+0.000
+📌 西安  初检=0.933  重排=0.933  差值=+0.000
+📌 杭州  初检=1.000  重排=1.000  差值=+0.000
+📌 苏州  初检=1.000  重排=1.000  差值=+0.000
+📊 整体：初检 Recall@5 = 0.912  |  重排 Recall@5 = 0.912  |  差值 = +0.000
+```
+
+**rerank 活性确认**：重排并非无效——从 s6_eval.txt 逐 query 详情可见，重排改变了 top-5 内部顺序（如成都 query 1 初检 top5 顺序：宽窄巷子历史文化区 → 都江堰景区 → 熊猫基地；重排后：宽窄巷子历史文化区 → **熊猫基地 → 都江堰景区**，熊猫基地被提前到第 2）。但 Recall@5 是"top-5 集合内命中数量比"——集合不变则 Recall 不变，这是指标本身的特性不是 rerank 的缺陷。差值 +0.000 是 **真实结果**，非 rerank 无效。BM25 简化版初检本身召回率已很高（整体 0.912），重排的价值体现在 top-5 内部排序质量（S7 scan 接库喂给 LLM 的景点顺序会影响 LLM 选哪个先安排），而非 Recall 绝对值。
+
+---
+
+**fail-fast 手测 Traceback 原文**
+
+```
+=== fail-fast RuntimeError ===
+[destination_db] 知识库文件不存在: E:\Workspace\smart-travel-agent\data\destinations.json
+这是技术故障（data/destinations.json 缺失），不是业务无解。
+```
+
+手测步骤：`Move-Item data/destinations.json → .bak` → `del sys.modules[destination_db]` → `import destination_db` → RuntimeError 精确匹配 → 还原文件 → 正常 import 成功。结论：fail-fast 在模块级立即触发，Flask 启动即失败，不会静默降级。
+
+---
+
+**踩坑 → 学到**
+
+- **坑 1**（eval_recall 截断 bug）：v1 方案里 `pre_k = retrieve(..., top_k=20)[:5]` 先截成 5 条再 rerank——rerank 输入只有 5 条，输出还是同样 5 个景点，pre_hit 与 post_hit 恒相等，"Rerank 前后对比"差值恒为 0，验收④数字作废。→ **规律：任何"重排/rerank"类函数的输入必须是全部候选（至少 top-20），不能在调用前截断——重排的意义就是在更大候选集里重新选 top-N，截断调用等于让重排做了白工。写 rerank 测试时必须先验证"输入列表长度 ≥ 输出长度上限的 2x"这个前置条件**
+- **坑 2**（GT 景点名与库内不一致）：方案初版 GT "长城" vs 库"八达岭长城"；GT "杜甫草堂博物馆" vs 库"杜甫草堂"；GT "春熙路步行街" vs 库"春熙路"——评测是精确字符串匹配，名不对导致 Recall@5 虚低。→ **规律：写 Ground Truth 时必须**先**写完整景点名清单，**再**写 GT query 的期望集合，全部逐字核对；禁止 GT 用简称 / 别名 / 库内不存在的写法，否则评测数字没有意义**
+- **坑 3**（retrieve 返回值语义混乱）：v1 写 `retrieve(city, query, top_k=5)` 但内部又 `return results[:top_k*4]`（返回 top-20）——top_k=5 实际返回 20，参数名与行为完全矛盾，调用方被坑死。→ **规律：检索类函数的返回值要么"按参数精确截断"，要么"返回全部候选由调用方切片"，绝对不能"参数叫 top_k 实际返回 top_k*4"这种语义欺骗。命名是契约，别在命名上耍小聪明**
+- **坑 4**（加载层降级为零值）：v1 方案写 `try: CITY_INDEX, CANONICAL_NAMES = _build_index() except Exception as e: print(e, file=sys.stderr); CITY_INDEX = {}; CANONICAL_NAMES = set()`——文件缺失/JSON 损坏后所有 `is_known` 都返回 False，整个系统所有城市都变业务无解，用户体验是"选任何城市都看到 no_solution"，真实原因"知识库根本没加载"被完全掩盖。v2 改为直接 RuntimeError，模块级立即抛。→ **规律：关键初始化（知识库 / 配置 / 模型）加载失败 → fail-fast 直接抛异常让进程死，比静默降级空值后系统所有业务路径都走同一个错误分支要好一万倍。静默降级的唯一作用就是掩盖真实故障**
+- **坑 5**（PowerShell `>` 重定向 native 命令输出双重编码损坏）：`curl.exe ... > s6_in.txt` 写入的文件是 GBK 编码（PowerShell 重定向先按 PS 控制台编码解码 native stdout，再按当前 console code page 再编码写文件），Python 读 UTF-8 时变成乱码（例如中文引号 / 逗号变成 `??`）。`python -X utf8` 只修 Python 的写侧（`print(..., file=open(..., encoding='utf-8'))`），修不了 PowerShell 的解码侧。→ **规律：Windows 抓含中文的证据文件，curl.exe 必须用 `-o filename` 直写绕过 PS 解码层，或 Python 借道 `cmd /c 'curl.exe ... > file'` 直通，禁用 PS 管道重定向（`>` / `Out-File` / `Tee-Object`）。文件乱码先判层：用 `Get-Content -Encoding Byte -TotalCount 3` 看 BOM → 文件坏 / 读坏 / 显示坏三层，双重编码可确定性还原验证（把文件用 GBK 读出来再用 UTF-8 写回去，若原文包含 GBK 不可编码字符则还原失败即证明解码层动了手脚）**
+
+---
+
+**未入库城市排除理由（防面试追问）**
+
+| 城市 | 排除理由 |
+|---|---|
+| 上海 / 广州 / 洛阳 / 武汉 / 重庆 / 丽江 | 旧项目 DGLLD 覆盖但**单城景点池不足 6 个**（Recall@5 恒为 1.0 退化无意义）；或**工期不允许**（5 城 × 6-8 景点 = 34 总景点，每城 ≥6 满足 Recall@5 阈值） |
+| 张家界 / 黄山 / 桂林 | 公开资料可补齐但**本次工期不允许**，后续 S7-S8 逐步扩 |
+
+---
+
+**遗留小项（与 S4 遗留项并列）**
+
+1. 进度状态行多条 msg 字符叠加显示成乱码（打字机实现问题）
+2. Mock 日期跳天（Day1=2025-06-01 / Day2=2025-06-02 / ...，已对齐但日期固定为 2025-06-01~05，未按当前日期）
+3. **验收⑤ 数据抽验（4 处门票 + 3 处坐标）未执行**：S6 优先跑通逻辑链路，票价/坐标在 scan 接库前不参与计算，数据保真属 S7 接库前置项（S7 派活时一并带上）
+4. scan 节点未接 retrieve/rerank（属 S7 导览管线完整化）
+
+---
+
+**S7 衔接**
+
+- scan 节点 LLM prompt 喂真实景点池（调用 `destination_db.retrieve()` + `rerank()`，本次 S6 两函数已实现但未接入）
+- 导览管线（中英文双语导览词 + 行程生成/导览撰稿双 LLM 环节）
+- 验收⑤ 数据抽验（4 处门票 + 3 处坐标，数据保真）
+
+---

@@ -24,6 +24,7 @@ from typing import Any, Annotated, Optional, TypedDict
 
 from langgraph.graph import StateGraph, START, END
 
+import destination_db  # S6：在库校验 + RAG 知识库加载层
 import llm_gateway
 from validator import (
     SpotVisit,
@@ -106,18 +107,44 @@ def _itinerary_to_daily_plans(itinerary: dict) -> list[DailyPlan]:
 # 节点（纯函数：输入 State → 返回 update dict）
 # ============================================================
 def node_init(state: State) -> dict:
-    """N1 init：组装 params，检测 days 越界 → 设 ask + 发 ask 事件。
-    
-    修正 1：days 越界在此节点立即发 ask 事件并终止 —— 不走 scan/rank/pick_day。
+    """N1 init：三层层级校验 —— S6 在库校验 → S4 days 越界 → 正常 init。
+
+    S6 新增：destination 不在库 → 直接发 no_solution + path=no_solution 终止。
+    触发顺序（§0 v2 方案决策 2）：
+      参数格式 400 → 在库校验 no_solution → days 越界 ask → 正常主管线
+    在库校验优先于 days 越界 —— 业务无解优先级 > 参数可修正。
     """
     params = state.get("params", {})
     days = params.get("days", 0)
-    
+    destination = params.get("destination", "")
+
     events = []
     ask = None
-    
+    path: Optional[str] = None
+
+    # ====== S6 新增：在库校验（插在 days 越界之前） ======
+    if not destination_db.is_known(destination):
+        canonical = destination_db.known_cities()
+        suggestions = "、".join(canonical) if canonical else "暂无可用城市"
+        events.append({
+            "status": "result",
+            "key": "no_solution",
+            "msg": (
+                f"暂无法为「{destination}」生成行程——当前知识库仅支持：{suggestions}。"
+                f"请在上述城市中选择，或后续等待城市扩展。"
+            ),
+        })
+        return {
+            "retry_count": 0,
+            "errors": [],
+            "ask": None,
+            "error_msg": None,
+            "path": "no_solution",
+            "sse_events": events,
+        }
+
+    # ====== 原有 days 越界逻辑（零改动，仅位置后移） ======
     if not (1 <= days <= 7):
-        # S4 起：days 越界走 ask（§3.2 / §X 语义约束），不再 400
         ask = f"天数 {days} 超出有效范围 1-7，请重新指定"
         events.append({
             "status": "ask",
@@ -130,13 +157,13 @@ def node_init(state: State) -> dict:
             "key": "init",
             "msg": "正在初始化规划环境...",
         })
-    
+
     return {
         "retry_count": 0,
         "errors": [],
         "ask": ask,
         "error_msg": None,
-        "path": None,
+        "path": path,
         "sse_events": events,
     }
 
@@ -279,7 +306,13 @@ def node_compose(state: State) -> dict:
 # 条件边 router（纯函数：输入 State → 节点名 或 END）
 # ============================================================
 def route_after_init(state: State) -> str:
-    """修正 1：init 之后立即判断 ask/error/scan —— days=9 不走 scan/rank"""
+    """init 之后四选一路由。
+    
+    触发顺序（S6 决策 2）：no_solution → ask → error → scan。
+    no_solution 优先：destination 不在库（业务无解）> days 越界（参数可修正）。
+    """
+    if state.get("path") == "no_solution":    # S6 新增：在库校验失败 → END
+        return "no_solution"
     if state.get("ask"):
         return "ask"   # LangGraph 会映射到 END（事件已由 init 节点写入 sse_events）
     if state.get("error_msg"):
@@ -339,8 +372,9 @@ def _build_graph():
     # 起点
     sg.add_edge(START, "init")
     
-    # init 后条件边（修正 1：ask 立即终止）
+    # init 后条件边（S6 新增 no_solution 分支 → END；原 ask/error/scan 不变）
     sg.add_conditional_edges("init", route_after_init, {
+        "no_solution": END,   # S6：在库校验失败（业务无解）
         "ask": END,
         "error": END,
         "scan": "scan",
