@@ -136,3 +136,31 @@ data: {"status": "result", "key": "no_solution", "msg": "已尝试 3 次仍无�
 4. 规则 C 系数 3.0 是否入 spec 待人工定（S3 遗留）
 
 ---
+
+## S5：真实 LLM 接入 + 模块一贯通
+
+**四要素设计说明**
+
+- **解决了什么问题**：把 S2 产出的 `llm_gateway.py` 从"Mock only 占位"落地为真实可调用——RealClient 通过 urllib.request 调 DeepSeek chat/completions 端点，配合 §4 v1.3.3 要求的三层 JSON 容错解析（直接 parse → 剥离 markdown 围栏 → 提取首尾大括号子串，外加 HTTP 失败重试 1 次），让 planner 的 scan 节点从"Mock 行程"拿到"真实 LLM 生成的行程"，校验引擎据此判定预算可行性——模块一端到端（真实输入 → SSE 流式 → 校验 → done/no_solution）贯通。同时补全 .env / .gitignore / .env.example 的 Key 注入链，LLM_PROVIDER 切换从硬编码改为环境变量读取（默认 mock），.env 变更必须重启 Flask 生效（Werkzeug reloader 不监控 .env）。整个过程验证了 S2 设计的降级链三层结构（RealClient → MockClient → 硬编码字面量）在 401 鉴权失败、Key 无效两种故障场景下均能自动兜回 Mock 行程，用户无感知。
+- **怎么实现的**：`llm_gateway.py` 新增约 180 行，保留 S2 原有外层 `call()` / `_get_client()` / `MockClient` / 三层降级结构**零改动**，只扩展两个点：(1) 模块级新增 `_load_dotenv()`（6 行正则手动解析，零依赖），LLM_PROVIDER 从 `os.environ.get("LLM_PROVIDER", "mock")` 读取，Fast/Strong 双档模型名、API Key、Base URL 全部从 .env 读取；(2) 新增 `RealClient` 类，`call()` 方法走 `urllib.request.Request` + `urlopen` POST 到 `{LLM_BASE_URL}/v1/chat/completions`，body 带 `response_format: {"type": "json_object"}`（DeepSeek 兼容），系统 prompt 严格要求输出与 Mock 行程相同的字段结构（保证 planner 的 dict→DailyPlan 转换层零改动），HTTP 超时 30s，成功后返回前做结构校验（days 必须是非空 list，缺字段自动用入参补全）。JSON 容错解析三步封装在 `_parse_json_text()` 内；HTTP 或解析失败共用"最多 2 次 HTTP 请求"上限，单次 HTTP 响应经三步容错解析（直接 parse / 剥围栏 / 首尾大括号提取）均失败记为该次失败，两次均失败才 raise RuntimeError 走降级链。HTTP 层（401、超时、网络错误、响应结构非法）直接抛 RuntimeError，不触发"解析失败重试 1 次"语义——401 这种认证失败重试无意义。
+- **代价是什么**：新增 .env.example 6 行模板（含 DeepSeek 注释示例，占位符不预填真实值）；零新增 pip 依赖（HTTP 用 urllib.request，.env 手动正则解析）；RealClient 约 180 行（含 JSON 容错解析、HTTP 层、Prompt 系统提示）；**两次 API Key 随截图明文暴露已作废轮换**（安全代价，见踩坑）；进度行多条 msg 叠加乱码（S4 遗留项，本次未触达）；Mock 日期跳天（Day1=12-02 / Day2=12-04，S1 遗留）。
+- **怎么验证**：(1) `python -m pytest -q` → **64 passed in 0.40s**（校验引擎零改动，基线不破）；(2) **真实 LLM 贯通**：provider=real + budget=8000 → 终端 `[llm_gateway] RealClient attempt=1 model=deepseek-chat 成功解析 JSON 并通过结构校验 (days=3)`；EventStream 5 帧 init→scan→rank→compose→done，页面渲染真实行程（人民公园/天府广场/2025-06-10）；(3) **无解回退 11 帧 no_solution**：budget=1 → 终端 3 条 `attempt=1 成功` 日志（每轮回退各调一次真实 LLM，无降级字样）→ 终帧 `{"status":"result","key":"no_solution"}`（"已尝试 3 次仍无法满足约束（最近失败：预算超支: 总计 3060 > 预算 1）"），走 result 通道而非 error；(4) **401 自动降级**：注入假 Key sk-invalid-fake-key + 重启 Flask → 终端 `[llm_gateway] client=RealClient 失败，降级 Mock: ... HTTP 401 ...`，EventStream 仍走 5 帧到 done，页面渲染 Mock 行程（宽窄巷子+锦里），用户无感知；(5) **还原与切换**：还原真 Key → RealClient attempt=1 成功 (days=5)，真 LLM 独有内容恢复；切 LLM_PROVIDER=mock → 终端无 RealClient 日志，1 秒内出 Mock 行程；(6) **days=9 ask 追问闭环**：单帧 `{"status":"ask","key":"clarify","msg":"天数 9 超出有效范围 1-7，请重新指定"}` → 追问卡弹出 → 改 3 后 5 帧 done（越界在进 LLM 前被 route_after_init 拦截，S4 逻辑零改动回归通过）；(7) **people=abc 400 契约**：F12 Status 400 + Content-Type application/json；响应 `{"key": "plan", "status": "error", "msg": "people 必须是整数"}`（§X 契约，服务端第二道防线）。
+
+**真实链路 SSE 帧序原文（18:51，curl.exe -N，新 Key 首次实测调通，如实留痕 LLM 原始输出）**
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "people": 2, "days": [{"day": 1, "date": "2025-04-10", "spots": [{"name": "宽窄巷子", "duration_h": 2, "ticket": 0}, {"name": "人民公园", "duration_h": 1.5, "ticket": 0}, {"name": "锦里", "duration_h": 2, "ticket": 0}]}, {"day": 2, "date": "2025-04-11", "spots": [{"name": "成都大熊猫繁育研究基地", "duration_h": 3, "ticket": 55}, {"name": "武侯祠", "duration_h": 1.5, "ticket": 50}, {"name": "春熙 路", "duration_h": 2, "ticket": 0}]}, {"day": 3, "date": "2025-04-12", "spots": [{"name": "都江堰 景区", "duration_h": 4, "ticket": 80}, {"name": "青城山", "duration_h": 3, "ticket": 80}]}], "budget_summary": {"total": 8000, "estimated": 3910, "currency": "CNY"}}}
+```
+
+核对结论：5 帧序列完整，done 事件 msg 携带真实 LLM 生成的完整行程 JSON（含人民公园/成都大熊猫繁育研究基地 等 Mock 景点池不包含的独有名，日期 2025-04-10/11/12 为 LLM 自由生成），无 Mock 降级日志。帧内 "春熙 路"、"都江堰 景区" 中间空格系 LLM 原始输出如实留痕，非人工录入错误。
+
+**踩坑 → 学到**
+
+- **坑 1**（API Key 截图明文暴露）：调试过程中两次把含真实 API Key 的终端窗口截图发到了对话里，每次暴露后立即轮换，但说明"调试时随手截图"这个动作本身就是风险敞口。→ **规律：含 .env / 含终端启动日志 / 含 API 响应头的截图，必须用色块先遮盖 Key 行（整行涂黑或用 emoji 覆盖），再发。对话历史是持久化的，截图也会被归档——轮换是事后补救，遮盖是事前防线。另：Key 轮换后必须立即用新 Key 实测一次（本次 18:46 RealClient 成功 + 18:51 curl 全帧原文），确认轮换生效后再继续调试**
+- **坑 2**（EventSource Response 标签不缓存原始报文）：Chrome DevTools Network → text/event-stream → Response 标签默认只显示"连接已关闭"或截断后的内容，想看完整 SSE 原文得用 curl.exe -N 拉。→ **规律：SSE 流式接口的原文抓包用 curl.exe -N（Windows 上用 curl.exe 避免 PowerShell 的 curl alias 干扰），不要依赖浏览器 DevTools 的 EventSource Response 标签——它不缓存完整帧。如果要存证据，curl 输出重定向到文件再贴**
+
+---
