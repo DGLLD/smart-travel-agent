@@ -103,7 +103,7 @@ class TestRetrieveRerank:
     def test_rerank_takes_top5_from_all_candidates(self):
         """rerank 从全部候选重选 top-5；每条 source='rerank'；分数 ≥ 0。"""
         init = destination_db.retrieve("北京", "博物馆历史文化")
-        reranked = destination_db.rerank(init, "博物馆历史文化")
+        reranked = destination_db.rerank(init, "博物馆历史文化", top_n=5)
         assert len(reranked) == 5
         for r in reranked:
             assert r.source == "rerank"

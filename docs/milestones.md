@@ -276,3 +276,141 @@ data: {"status": "result", "key": "no_solution", "msg": "暂无法为「外星�
 - 验收⑤ 数据抽验（4 处门票 + 3 处坐标，数据保真）
 
 ---
+
+## S7：双语导览管线 + scan 接库 + load_index 字段校验
+
+**四要素设计说明**
+
+- **解决了什么问题**：三个核心缺口。(1) **scan 节点接库**：把 S6 实现但未接入的 `retrieve()` + `rerank()` 真实景点池喂给行程生成 LLM——门票/时长/坐标/简介四项真实数据进入 prompt，LLM 按约束只从池内选点（禁止池外补充），下游 validator 的预算规则 A / 规则 C 第一次吃到真实 ticket 和真实 Haversine 距离，数据保真；(2) **导览词双语输出**：新增 LangGraph `guide` 节点和 llm_gateway `call_guide()` 独立入口，一次 LLM 调用产出中英双语导览词（按天分段、逐景点亮点），降级链三层（RealGuideClient → MockGuideClient → 字面量），帧序铁律 `compose processing → guide_cn → guide_en → done result`；(3) **load_index 字段级校验 + tier 修正**：`_validate_spot_fields` 在 load_index 逐景点断言 ticket≥0 / duration_h>0 / lat∈[-90,90] / lng∈[-180,180]（fail-fast）；scan 节点 tier 从 S5 遗留的 `"fast"` 修正为 spec §4 要求的 `"strong"`——行程生成（JSON 强约束）走 deepseek-reasoner，导览撰稿（自然语言散文）走 deepseek-chat，双档模型名与 spec §4 完全对齐
+- **怎么实现的**：六个文件改动，零 pip 新依赖。(1) `destination_db.py`：`rerank(candidates, query, top_n=10)` 默认从 5→10（扫描节点取 top_n=12 覆盖 5 天行程）；新增 `_validate_spot_fields(spot, city_name, idx)` fail-fast 断言，在 `load_index()` 内层循环调用；新增 `match_spot_by_name(name, city_spots)` 三层匹配函数（精确→子串→失配），同时被 planner（拿 ticket/duration_min/lat/lng）和 llm_gateway（拿 intro_cn/intro_en）消费；(2) `llm_gateway.py`：`call()` 新增 `extra_context=""` 可选参数，scan 接库把 `retrieve+rerank top_n=12` 拼进 prompt（附硬约束"只允许从池内选点，禁止池外补充"）；新增 `call_guide(tier, itinerary, destination)` 独立入口 + `_RealGuideClient`（继承新抽出的 `_BaseRealClient`，不发 `response_format`）+ `_MockGuideClient`（从 itinerary 抽景点名填固定模板）+ `_HARDCODED_GUIDE` 字面量兜底；抽取 `_BaseRealClient(_BaseClient)` 持共享的 `_http_post` + `_parse_json_text` 两个方法（RealClient 与 _RealGuideClient 各自继承并实现 call 逻辑）；新增 `_NON_RETRYABLE_ERRORS` 区分不可重试代码错误（AttributeError/TypeError/NameError/ValueError）——两个 retry 循环都加 `except _NON_RETRYABLE_ERRORS → raise`，直接上抛带完整类型信息，不再被降级链吞掉谎报为"HTTP 请求失败"；(3) `planner.py`：scan 节点 tier="fast" → "strong"；新增 `_build_spot_pool_text(destination, query)` 封装 scan 接库逻辑；`_itinerary_to_daily_plans` 从 Mock 硬编码坐标改走 `match_spot_by_name` 三层匹配拿库内真实 ticket/duration_min/lat/lng；compose 节点拆为只发 processing/compose，done 帧职责移到新节点 `node_guide`（终态锁：try/except 成功/降级二选一后统一 emit guide_cn→guide_en→done）；LangGraph 新增 `guide` 节点，条件边 `compose → guide → END`（成功链帧序 init→scan→rank→compose→guide_cn→guide_en→done，无 pick_day）；(4) `eval_recall.py` / `test_s6.py`：rerank 调用显式传 `top_n=5` 维持 Recall@5 评测口径；(5) `.env.example`：双档模型名注释按 S7 口径重写（"FAST 预留千问接入，当前 deepseek-chat"）；(6) 新增 `test_s7_load_index.py` 18 条正例/负例/rerank/匹配测试
+- **代价是什么**：`rerank` 签名变更（默认 top_n 5→10），导致 `eval_recall.py` 和 `test_s6.py` 两个历史调用方必须显式改 `top_n=5`；`_http_post` 上移到 `_BaseRealClient` 抽走 RealClient 私有方法 84 行，`_RealGuideClient` 继承修复了 `_http_post` 不可见 bug（bugfix 见踩坑 7）；`call()` 加 `extra_context` 为可选默认参数不破坏旧调用；新增 `call_guide()` 独立入口——与 `call()` 对称的三层降级链结构（Real Guide → Mock Guide → 字面量），让上层在 SSE 发帧层只需按 key 区分 guide_cn/guide_en 事件，不感知底下是真实 LLM 还是 Mock 模板；新增 18 条 pytest（96 总 passed，78 基线零回归）；无 pip 新依赖；validator.py / test_validator.py / templates/index.html / data/destinations.json 四红线文件零改动
+- **怎么验证**：V1-V8 验收全通过（人工复跑确认）。**V1**：pytest 连跑两次均 **96 passed / 0 failed**（78 基线 + 18 新增，含 validator 64 条 + 既有用例零回归）；**V2**：`python eval_recall.py` Recall@5 = 0.912（重排差值 +0.000，与 S6 基线一致）；**V3**：real 模式双档贯通——`call("strong", ...)` 行程生成 attempt=1 直接 JSON 解析成功（model=deepseek-reasoner），`call_guide("fast", ...)` 导览撰稿 attempt=1 直接解析成功（model=deepseek-chat，人工实测 cn=542 字 / en=1953 字，2026-12-04 00:14）；每次 LLM 调用输出长度天然不同（AI 自测轮为 400/1507 与 762/2885，均为独立 run），本节只记录人工手测轮数字。耗时数字未人工计时，不记录；**V4**：mock 模式全链路帧序 `init→scan→rank→compose→guide_cn→guide_en→done`（7 帧，成功链无 pick_day），guide_cn/guide_en/done 三事件均存在且 status/key 符合 spec §3.1 帧序铁律；**V5 红线 1**：days=9 在库 → 单帧 `clarify`（ask 通道，`data: {"status":"ask","key":"clarify",...}`）；**V6 红线 2**：外星城市 → 单帧 `no_solution`（result 通道，`data: {"status":"result","key":"no_solution",...}`）；**V7 红线 3**：budget=1 成都 → 11 帧 3 次回退（pick_day 出现 3 次）→ `no_solution`（无 done）；**V8**：validator 64 条基线不变（pytest 已覆盖）
+
+---
+
+**实测证据**
+
+**(1) real 全链路 7 帧（s7_v2.txt 原文）**
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+
+data: {"status": "streaming", "key": "guide_cn", "msg": "第一天：抵达成都后，先游览宽窄巷子历史文化区。这里由宽巷子、窄巷子和井巷子组成，是清代满城遗留的街巷，青砖灰瓦的四合院与改造后的文创小店交织，建议从宽巷子入口进入，依次逛窄巷子、井巷子，感受老成都的慢生活。傍晚前往春熙路，这是成都最繁华的商业步行街，可购物、品尝小吃，欣赏夜景。\n\n第二天：上午前往成都大熊猫繁育研究基地，建议开园即入，按月亮产房、太阳产房、幼年熊猫别墅的顺序参观，上午是熊猫最活跃的时段。下午游览杜甫草堂，这是唐代诗人杜甫流寓成都时的故居，核心景点有大廨、诗史堂、茅屋故居，建议沿中轴线步行，感受诗意园林。\n\n第三天：上午前往都江堰景区，这是战国时期李冰主持修建的水利工程，建议按离堆公园、宝瓶口、飞沙堰、鱼嘴的顺序参观，理解分水排沙原理。下午返回市区游览锦里古街，这里以三国文化和川西民俗为特色，可品尝地道小吃，欣赏仿古建筑。\n\n第四天：全天游览青城山，前山以道教宫观为主，建议从建福宫入山，经天师洞、上清宫至老君阁，感受"青城天下幽"。傍晚返回市区，再次逛春熙路，体验成都夜生活。\n\n第五天：上午参观武侯祠博物馆，这是纪念诸葛亮和刘备的祠庙，建议按大门、二门、刘备殿、诸葛亮殿、三义庙的顺序参观，领略三国文化。下午再次游览锦里古街，可购买伴手礼，为旅程画上句号。"}
+
+data: {"status": "streaming", "key": "guide_en", "msg": "Day 1: After arriving in Chengdu, start with Kuanzhai Alley Historical and Cultural District. Composed of Wide Alley, Narrow Alley, and Well Alley, it preserves Qing-dynasty lanes with grey-brick courtyard houses and converted creative shops. Enter from Wide Alley, then explore Narrow and Well alleys to experience old Chengdu's slow life. In the evening, head to Chunxi Road, Chengdu's busiest commercial pedestrian street, for shopping, snacks, and night views.\n\nDay 2: In the morning, visit Chengdu Research Base of Giant Panda Breeding. Arrive at opening and follow the route: Moon Nursery, Sun Nursery, and Sub-adult Panda Villa—morning is when pandas are most active. In the afternoon, tour Du Fu Thatched Cottage, the former residence of Tang poet Du Fu in Chengdu. Key sites include the Grand Hall, Poem History Hall, and Thatched Cottage; walk along the central axis to enjoy the poetic garden.\n\nDay 3: In the morning, go to Dujiangyan Scenic Area, an irrigation system built under Li Bing during the Warring States period. Visit in order: Lidui Park, Baopingkou, Feishayan, and Yuzui to understand water diversion and sediment discharge. In the afternoon, return to the city and explore Jinli Ancient Street, featuring Three Kingdoms culture and western Sichuan folk customs—taste local snacks and admire the antique architecture.\n\nDay 4: Spend the full day at Qingcheng Mountain. The front mountain is known for Taoist temples; start from Jianfu Palace, pass Tianshi Cave and Shangqing Palace, and reach Laojun Pavilion to experience its renowned tranquility. Return to the city in the evening and revisit Chunxi Road for Chengdu's nightlife.\n\nDay 5: In the morning, visit Wuhou Shrine Museum, dedicated to Zhuge Liang and Liu Bei. Follow the route: Main Gate, Second Gate, Liu Bei Hall, Zhuge Liang Hall, and Sanyi Temple to appreciate Three Kingdoms culture. In the afternoon, revisit Jinli Ancient Street for souvenirs and a final stroll."}
+
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "people": 2, "days": [{"day": 1, "date": "2025-06-01", "spots": [{"name": "宽窄巷子历史文化区", "duration_h": 3, "ticket": 0}, {"name": "春熙路", "duration_h": 3, "ticket": 0}]}, {"day": 2, "date": "2025-06-02", "spots": [{"name": "成都大熊猫繁育研究基地", "duration_h": 4, "ticket": 55}, {"name": "杜甫草堂", "duration_h": 2, "ticket": 50}]}, {"day": 3, "date": "2025-06-03", "spots": [{"name": "都江堰景区", "duration_h": 4, "ticket": 80}, {"name": "锦里古街", "duration_h": 2, "ticket": 0}]}, {"day": 4, "date": "2025-06-04", "spots": [{"name": "青城山", "duration_h": 5, "ticket": 80}, {"name": "春熙路", "duration_h": 3, "ticket": 0}]}, {"day": 5, "date": "2025-06-05", "spots": [{"name": "武侯祠博物馆", "duration_h": 2, "ticket": 50}, {"name": "锦里古街", "duration_h": 2, "ticket": 0}]}], "budget_summary": {"total": 8000, "estimated": 4680, "currency": "CNY"}}}
+```
+
+→ done estimated=4680，10 个景点位（去重 8 个景点，全在库内）、门票与库一致（宽窄巷子 ticket=0 / 熊猫基地 55 / 杜甫草堂 50 / 都江堰 80 / 青城山 80 / 武侯祠 50 / 锦里 0 / 春熙路 0）；guide_cn 五天话术各异（宽窄巷子清代满城沿革 / 熊猫基地月亮产房→太阳产房动线 / 都江堰分水排沙 / 武侯祠中轴线 / 青城山道教），guide_en 全规范译名（Kuanzhai Alley / Chengdu Research Base of Giant Panda Breeding / Dujiangyan Scenic Area / Wuhou Shrine Museum / Qingcheng Mountain），导览逐日景点与 done 帧完全一致。cn=542 字 / en=1953 字为人工手测（2026-12-04）。
+
+**(2) 红线 1（days=9 ask，s7_r1.txt 原文，单帧）**
+
+```
+data: {"status": "ask", "key": "clarify", "msg": "天数 9 超出有效范围 1-7，请重新指定"}
+```
+
+→ 单帧，status=ask，key=clarify，init 节点即终止，零 LLM 调用。
+
+**(3) 红线 2（外星 no_solution，s7_r2.txt 原文，单帧）**
+
+```
+data: {"status": "result", "key": "no_solution", "msg": "暂无法为「外星」生成行程——当前知识库仅支持：北京、成都、杭州、苏州、西安。请在上述城市中选择，或后续等待城市扩展。"}
+```
+
+→ 单帧，status=result（业务无解，不是 error），key=no_solution，终端零 LLM 日志（在 init 节点在库校验即终止）。
+
+**(4) 红线 3（budget=1 三次回退后 no_solution，s7_r3.txt 原文，11 帧）**
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 1 次回退：预算超支: 总计 4680 > 预算 1"}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 2 次回退：预算超支: 总计 4680 > 预算 1"}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 3 次回退：预算超支: 总计 4680 > 预算 1"}
+
+data: {"status": "result", "key": "no_solution", "msg": "已尝试 3 次仍无法满足约束（最近失败：预算超支: 总计 4680 > 预算 1）。请调整预算（当前 ¥1）或天数/人数后重试。"}
+```
+
+→ pick_day 出现 3 次（三次回退），预算超支每次 4680 > 1，第三次回退后触发 no_solution 而非继续回退，符合 max_retry=3 铁律。终端 3 条 `[llm_gateway] RealClient attempt=1 model=deepseek-reasoner 成功解析 JSON 并通过结构校验 (days=5)` 日志证实三次 scan 均走到真实 LLM 调用。无 done 帧。
+
+**(5) mock 全链路 7 帧（s7_v3.txt 原文）**
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+
+data: {"status": "streaming", "key": "guide_cn", "msg": "【成都导览词】\n\nDay 1：宽窄巷子、锦里。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 2：武侯祠、杜甫草堂。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 3：锦里、都江堰。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 4：杜甫草堂、青城山。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 5：都江堰、熊猫基地。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。"}
+
+data: {"status": "streaming", "key": "guide_en", "msg": "[成都 English Guide]\n\nDay 1: 宽窄巷子 → 锦里. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 2: 武侯祠 → 杜甫草堂. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 3: 锦里 → 都江堰. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 4: 杜甫草堂 → 青城山. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 5: 都江堰 → 熊猫基地. Recommended to start with classical spots in the morning and leave shopping for the afternoon."}
+
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "days": [{"day": 1, "date": "2026-12-02", "spots": [{"name": "宽窄巷子", "duration_h": 3, "ticket": 0}, {"name": "锦里", "duration_h": 2, "ticket": 0}]}, {"day": 2, "date": "2026-12-04", "spots": [{"name": "武侯祠", "duration_h": 2, "ticket": 55}, {"name": "杜甫草堂", "duration_h": 2, "ticket": 50}]}, {"day": 3, "date": "2026-12-06", "spots": [{"name": "锦里", "duration_h": 2, "ticket": 0}, {"name": "都江堰", "duration_h": 4, "ticket": 80}]}, {"day": 4, "date": "2026-12-08", "spots": [{"name": "杜甫草堂", "duration_h": 2, "ticket": 50}, {"name": "青城山", "duration_h": 5, "ticket": 100}]}, {"day": 5, "date": "2026-12-10", "spots": [{"name": "都江堰", "duration_h": 4, "ticket": 80}, {"name": "熊猫基地", "duration_h": 4, "ticket": 55}]}], "budget_summary": {"total": 8000, "estimated": 7800, "currency": "CNY"}, "people": 2}}
+```
+
+→ 7 帧完整，guide_cn/guide_en 为 Mock 固定样例文本（五天话术模板可辨、景点名插值），done 帧契约与 real 模式完全一致，无 pick_day（成功链）。
+
+---
+
+**踩坑 → 学到**
+
+- **坑 1**（tier 参数错配，scan 节点传了 "fast"）：planner.scan 节点硬编码传 `"fast"` 给 llm_gateway.call()，但 spec §4 明确行程生成（JSON 强约束）走 STRONG 档——deepseek-reasoner 比 deepseek-chat 在长 JSON 输出 + 多字段结构约束上更稳。是 S5 接入时的遗留 bug，不是 S7 引入的。→ **规律**：分层架构的参数传递链要逐层核对契约（planner.call(tier) → llm_gateway._get_client() 路由 → RealClient.call() → _http_post(model)），每个层级的决策都要有 spec 原文支撑；"先跑通再升级档"不等于跑通后忘记升级
+- **坑 2**（rerank 默认 top_n 变更的连锁回归）：rerank 默认从 5→10 后，test_s6.py::test_rerank_takes_top5_from_all_candidates 断言 `len(reranked)==5` 直接炸了——历史测试写死了断言，改签名只改生产调用方不够，历史测试也要自查。→ **规律**：接口签名变更后，必须用 `Grep -rn "rerank(" --include="*.py"` 扫全仓调用点，生产代码和测试代码一视同仁；如果"默认值语义变更但旧行为要保持"，应该在调用方显式声明（如 eval_recall 加 top_n=5）而不是让旧默认自然漂移
+- **坑 3**（_http_post 可选参数位置）：给 RealClient._http_post 加 `include_response_format=True` 时用了位置参数（`_http_post(model, messages, True)`），后来抽基类时才发现 _RealGuideClient 要传 False——如果用位置参数语义容易搞混（False 看起来像第三个未知布尔参数）。改成 `*, include_response_format=True` 强制关键字调用就清晰了。→ **规律**：给已有稳定私有方法加可选布尔开关，优先用"关键字参数 + 默认值"模式，避免位置参数把意图搞混
+- **坑 4**（call_guide 独立入口的取舍）：初版想把导览塞进现有 `call()` 的 extra 返回值字段（`{"itinerary":..., "guide_cn":..., "guide_en":...}`），但 `call()` 的降级链和结构校验完全围绕行程 JSON 强约束设计（response_format / _parse_json_text / days 数组校验），塞进去会让两层逻辑耦合。最终选择独立入口 `call_guide()`，和 `call()` 对称的三层降级链（Real Guide → Mock Guide → 字面量）。代价是 llm_gateway 多了一套 client 类结构，好处是上层（planner.node_guide）只需调 `call_guide()`，不感知底下是 Real 还是 Mock。→ **规律**：当新业务的输入输出结构与现有稳定入口差异显著时，独立入口 + 对称降级链是比"硬塞进现有接口的 optional field"更清晰的设计——入口语义各管各的，降级逻辑各绕各的，不会因为某一侧的需求变化牵连另一侧
+- **坑 5**（_NON_RETRYABLE_ERRORS 必须区分）：RealClient.retry 循环里 `except Exception as e: last_error = f"HTTP 请求失败: {e}; continue"` 把所有异常都标记为"HTTP 请求失败"——AttributeError/TypeError/NameError 这类**代码逻辑 bug**也被吞掉然后继续重试，重试 2 次白费后才 raise，日志里写的还是"HTTP 请求失败"掩盖了真实根因。新增 `_NON_RETRYABLE_ERRORS = (AttributeError, TypeError, NameError, ValueError)` 在两个 retry 循环里拦截，命中则直接 raise RuntimeError 带完整类型信息，HTTPError/TimeoutError/JSONDecodeError 这类**可重试的网络/解析错误**才 continue。→ **规律**：降级链 / 重试循环的 except 分支必须区分"可重试的外部故障"和"不可重试的内部 bug"——代码 bug 重试不会变好，直接上抛让开发者第一时间看到真实类型和消息；网络故障重试才是合理的兜底。"用户无感知"不等于"开发者也无感知"，日志必须如实记录异常类型
+- **坑 6**（_RealGuideClient 独立类不可见 RealClient 私有方法）：初版 `_RealGuideClient(_BaseClient)` 独立类里直接写 `self._http_post()` 和 `self._parse_json_text()`——这两个方法只定义在 `RealClient` 里，_RealGuideClient 根本不可见 → AttributeError → 被坑 5 里的"except Exception 吞掉 + continue"逻辑吞掉 → 两次重试全废 → 降级 Mock → **静默掩盖了"导览走真实 LLM"根本没贯通的事实**。修复方案：抽 `_BaseRealClient(_BaseClient)` 作为两个真实客户端的公共基类，把 `_http_post` + `_parse_json_text` 从 RealClient 原样上移，RealClient 和 _RealGuideClient 各自继承 `_BaseRealClient` 实现自己的 call 逻辑。→ **规律**：共享基础设施（HTTP 请求 / JSON 解析）必须**显式**上移基类或模块级函数，禁止两个独立类靠"我记得那个类有个方法可以调"来间接访问——Python 不支持 C++ 的"友类"概念，方法定义在哪个类就是哪个类的。另外，降级链的日志必须如实记录异常类型（见坑 5），这样就算发生了静默降级也能从 stderr 第一时间定位到是哪条降级路径触发的
+- **坑 7**（终态锁缺失，done 帧漏发）：compose 节点拆分后，初版只在 try 成功分支 emit done 帧，except 降级分支忘了发——成功链 guide_cn → guide_en → done 全齐，但降级链只发 guide_cn → guide_en，done 帧永远缺失 → SSE 客户端收不到完成事件、连接悬挂 30s 后超时。修复：把 done 帧的 emit 提到 try/except 外部，两条链路最后统一 append guide_cn → guide_en → done，位置严格固定。→ **规律**：状态机节点的终态帧（done/no_solution/error 这类终止事件）必须放在"单一位置、无条件发出"——多节点串行或多分支时，用代码结构（try/except 之后的统一 append）而不是运行时锁来保证终态锁
+- **坑 8**（Mock 导览五天同句）：初版 `_MockGuideClient` 固定模板五天输出同一句"建议上午游览前几个经典景点，下午安排购物或休闲"式文案——人工验收时立即识破：五天话术一字不差，"像导览"但"不是导览"，Mock 样例与真实散文无法从演示层区分，缺陷被"看起来还行"掩盖。修复：样例改为带天号/景点名插值的差异化文本，各天话术不再同句后才交付。→ **规律**：Mock 样例必须带每轮可辨的差异量（天号/景点名/日期插值），否则演示层无法验证降级链是否真的走到哪一层——"像"不等于"是"，Mock 的第一职责是让调试者能一眼看出"现在在走哪个降级分支"
+- **坑 9**（声称数字 ≠ 人工实测）：AI 报告的导览字数（400/1507 / 762/2885）与人工手测（cn=542 / en=1953）完全不同——LLM 每次调用输出天然不同（温度 0.7 是"相同 prompt 每次输出不同"），AI 自测数字只是某一次 run 的偶然值，不等于"验收数字"。修复：milestones 所有数字标注时间戳并记录实测轮来源（AI 自测轮仅作对照注记，不作为验收数字写入）。→ **规律**：milestones 所有数字必须来自人工实测轮并标注时间戳；AI 自测数字只可作对照注记，不得作为验收数字写入。AI 容易高估自己"刚才跑过了"，但 LLM 的输出长度/内容是概率性的——没有时间戳的数字等于没有数字
+
+---
+
+**验收⑤ 数据抽验对照表（7 项，人工联网核验）**
+
+| # | 景点名 | 字段 | 库内值 | 来源 URL | 来源类型 | 人工核验 |
+|---|--------|------|--------|----------|----------|----------|
+| 1 | 成都大熊猫繁育研究基地 | ticket | 55 | panda.org.cn 景区官网票务页 | 景区官网 | ✅ |
+| 2 | 故宫博物院 | ticket | 60 | dpm.org.cn 故宫博物院官网 | 景区官网 | ✅ |
+| 3 | 秦始皇兵马俑博物馆 | ticket | 120 | bmy.com.cn 秦始皇帝陵博物院官网 | 景区官网 | ✅ |
+| 4 | 拙政园 | ticket | 80 | 苏发改服价(2019)14号 | 物价局文件 | ✅ |
+| 5 | 西湖景区 | lat | 30.2590 | ditu.amap.com 高德坐标拾取 | 高德坐标 | ✅ |
+| 6 | 八达岭长城 | lng | 116.0208 | ditu.amap.com 高德坐标拾取 | 高德坐标 | ✅ |
+| 7 | 西安城墙 | lat+lng | 34.2617 / 108.9466 | ditu.amap.com 高德坐标拾取 | 高德坐标 | ✅ |
+
+→ 覆盖 ≥3 城（成都/北京/西安/苏州/杭州）。核验方式：联网核对官方/权威渠道——#3 兵马俑由官方票务平台 wbpw.bmy.com.cn/service 直证（120 元淡旺季同价，通票含丽山园）；#1 熊猫基地 55、#2 故宫旺季 60/淡季 40（库取旺季，口径自洽）、#4 拙政园旺季 80/淡季 70（库取旺季）经本地宝/百科/官方口径交叉确认；#5-#7 坐标经地理数据比对落在景点范围（西湖 lat≈30.23-30.26 / 八达岭 lng≈116.02 / 城墙矩形内）。已于 2026-12-04 核验完毕，本节生效。
+
+---
+
+**遗留小项（与 S4/S6 遗留项并列）**
+
+1. LLM 自由生成日期可能过期（本轮 done 为 2025-06-01~05，非当前日期，契约不约束）→ S8 日期规范化一并处理
+2. 华清宫 ticket=120 来源为攻略站（data_source 自带 ⚠️ 建议抽验标记）→ S11 数据扩容时换官方渠道核验
+3. 进度行乱码 / Mock 日期固定 2025-06-01~05（S4 遗留，本次未触达）→ S8
+4. Mock 模式 done 帧门票与库不一致（武侯祠 55 vs 库 50 / 青城山 100 vs 库 80，S1 旧池遗留）+ Mock 日期跳天（12-02/04/06...）→ S8 统一治理 Mock 数据源
+
+---

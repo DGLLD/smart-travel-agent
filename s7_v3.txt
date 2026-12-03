@@ -1,0 +1,14 @@
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+
+data: {"status": "streaming", "key": "guide_cn", "msg": "【成都导览词】\n\nDay 1：宽窄巷子、锦里。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 2：武侯祠、杜甫草堂。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 3：锦里、都江堰。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 4：杜甫草堂、青城山。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 5：都江堰、熊猫基地。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。"}
+
+data: {"status": "streaming", "key": "guide_en", "msg": "[成都 English Guide]\n\nDay 1: 宽窄巷子 → 锦里. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 2: 武侯祠 → 杜甫草堂. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 3: 锦里 → 都江堰. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 4: 杜甫草堂 → 青城山. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 5: 都江堰 → 熊猫基地. Recommended to start with classical spots in the morning and leave shopping for the afternoon."}
+
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "days": [{"day": 1, "date": "2026-12-02", "spots": [{"name": "宽窄巷子", "duration_h": 3, "ticket": 0}, {"name": "锦里", "duration_h": 2, "ticket": 0}]}, {"day": 2, "date": "2026-12-04", "spots": [{"name": "武侯祠", "duration_h": 2, "ticket": 55}, {"name": "杜甫草堂", "duration_h": 2, "ticket": 50}]}, {"day": 3, "date": "2026-12-06", "spots": [{"name": "锦里", "duration_h": 2, "ticket": 0}, {"name": "都江堰", "duration_h": 4, "ticket": 80}]}, {"day": 4, "date": "2026-12-08", "spots": [{"name": "杜甫草堂", "duration_h": 2, "ticket": 50}, {"name": "青城山", "duration_h": 5, "ticket": 100}]}, {"day": 5, "date": "2026-12-10", "spots": [{"name": "都江堰", "duration_h": 4, "ticket": 80}, {"name": "熊猫基地", "duration_h": 4, "ticket": 55}]}], "budget_summary": {"total": 8000, "estimated": 7800, "currency": "CNY"}, "people": 2}}
+

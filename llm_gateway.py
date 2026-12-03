@@ -91,7 +91,8 @@ class _BaseClient:
     """真实/模拟客户端的共同抽象——上层只依赖此接口"""
 
     def call(self, tier: str, origin: str, destination: str,
-             days: int, people: int, total_budget: int) -> dict:
+             days: int, people: int, total_budget: int,
+             extra_context: str = "") -> dict:
         raise NotImplementedError
 
 
@@ -113,7 +114,7 @@ class MockClient(_BaseClient):
         {"name": "春熙路",   "duration_h": 3, "ticket": 0},
     ]
 
-    def call(self, tier, origin, destination, days, people, total_budget):
+    def call(self, tier, origin, destination, days, people, total_budget, extra_context=""):
         try:
             return self._build_itinerary(
                 tier, origin, destination, days, people, total_budget
@@ -172,112 +173,28 @@ class MockClient(_BaseClient):
 
 
 # ============================================================
-# RealClient —— S5 真实 LLM 接入（§4 v1.3.3 JSON 容错解析）
+# 真实客户端公共基类：持有 _http_post + _parse_json_text
+# RealClient（行程生成） 和 _RealGuideClient（导览撰稿） 各自继承并实现 call 逻辑
 # ============================================================
-class RealClient(_BaseClient):
+
+# 不可重试的代码错误：直接 raise，不走"重试 2 次"循环
+# 这些是本模块自身 bug，重试不会变好（经验 2343764 类型）
+_NON_RETRYABLE_ERRORS = (AttributeError, TypeError, NameError, ValueError)
+
+
+class _BaseRealClient(_BaseClient):
+    """RealClient / _RealGuideClient 的共享基类。
+
+    持有 HTTP 请求 + JSON 容错解析两步——两个子类各有自己的 system prompt、
+    重试循环和结构校验逻辑。
     """
-    真实 HTTP 调用 + JSON 容错解析三步（§4 v1.3.3）：
-      ① 首次 HTTP POST → 剥离 markdown 围栏 → json.loads → 结构校验 → return dict
-      ② ① 解析失败 → 重新调用一次 LLM（新 HTTP 请求、新输出）→ 剥离 → json.loads
-      ③ 第二次也失败 → raise RuntimeError → 外层降级 Mock
 
-    重试 1 次语义：重新调用 LLM（新 token），不是同一文本重复 parse。
-    """
+    def _http_post(self, model, messages, *, include_response_format=True) -> str:
+        """标准库 urllib POST 到 LLM 端点，返回原始文本。
 
-    # LLM system prompt：严格要求输出 JSON，字段结构与 Mock itinerary 一致
-    _SYSTEM_PROMPT = """你是一位资深旅行规划师。请为用户生成一份天衣无缝的旅行方案。
-
-严格输出 JSON，字段结构如下（不要输出任何 JSON 之外的文字，不要 markdown 围栏）：
-{
-  "origin": "出发城市",
-  "destination": "目的地城市",
-  "people": 人数,
-  "days": [
-    {
-      "day": 1,
-      "date": "YYYY-MM-DD",
-      "spots": [
-        {"name": "景点名", "duration_h": 数字小时, "ticket": 数字元}
-      ]
-    }
-  ],
-  "budget_summary": {
-    "total": 用户给的预算数字,
-    "estimated": 估算总花费（数字，含所有景点门票 + 餐饮 + 住宿 + 城际交通 + 市内交通）,
-    "currency": "CNY"
-  }
-}
-
-估算规则（estimated 必须尽量真实）：
-- 市内交通 50 元/天/团，餐饮 100 元/人/天
-- 酒店按 400 元/晚估算（行程中途住宿 1-6 晚）
-- 城际往返票按出发日景点前先加进去（600 元/人，只计一次）
-- 景点 ticket 字段直接填实际门票单价（元/人）
-- 所有合计：estimated = 城际 + Σ景点门票×人数 + 餐饮 + 市内交通 + 住宿"""
-
-    def call(self, tier, origin, destination, days, people, total_budget):
-        model = LLM_MODEL_STRONG if tier == "strong" else LLM_MODEL_FAST
-        user_prompt = (
-            f"请为 {people} 人规划从 {origin} 到 {destination} 的 {days} 天行程，"
-            f"总预算 ¥{total_budget}。每天安排 2-4 个景点，分布合理不赶路。"
-        )
-
-        messages = [
-            {"role": "system", "content": self._SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ]
-
-        # 容错解析三步：最多重试 2 次（首次 + 重试 1 次 = 2 次 HTTP 请求）
-        last_error = None
-        for attempt in range(2):
-            try:
-                raw_text = self._http_post(model, messages)
-            except Exception as e:
-                last_error = f"HTTP 请求失败: {e}"
-                continue
-
-            parsed = self._parse_json_text(raw_text)
-            if parsed is not None:
-                # 结构校验：必须是 dict 且含 days 数组
-                if (isinstance(parsed, dict)
-                        and "days" in parsed
-                        and isinstance(parsed["days"], list)
-                        and len(parsed["days"]) > 0):
-                    # 补全缺失的 origin/destination/people（LLM 可能漏填）
-                    parsed.setdefault("origin", origin)
-                    parsed.setdefault("destination", destination)
-                    parsed.setdefault("people", people)
-                    # 补全 budget_summary（LLM 可能漏填或 estimated 为 null）
-                    bs = parsed.setdefault("budget_summary", {})
-                    bs.setdefault("total", total_budget)
-                    bs.setdefault("currency", "CNY")
-                    if bs.get("estimated") is None:
-                        bs["estimated"] = total_budget - 200
-                    print(
-                        f"[llm_gateway] RealClient attempt={attempt+1} "
-                        f"model={model} 成功解析 JSON 并通过结构校验 "
-                        f"(days={len(parsed['days'])})",
-                        file=sys.stderr,
-                    )
-                    return parsed
-                else:
-                    last_error = (
-                        f"JSON 解析成功但结构非法: "
-                        f"days={'有' if 'days' in parsed else '缺失'}/"
-                        f"days类型={type(parsed.get('days')).__name__}"
-                    )
-            else:
-                last_error = "JSON 容错解析失败（剥离 + json.loads 均失败）"
-
-        # 两次都失败 → raise → 外层降级 Mock
-        raise RuntimeError(
-            f"RealClient JSON 容错解析 2 次均失败 (model={model}): {last_error}"
-        )
-
-    # ---------- 内部方法 ----------
-
-    def _http_post(self, model, messages) -> str:
-        """标准库 urllib POST 到 LLM 端点，返回原始文本。"""
+        include_response_format=False 时不发送 response_format 字段（导览撰稿等
+        自然语言场景：不强约束 JSON，LLM 按 prompt 里的 JSON 指令输出即可）。
+        """
         if not LLM_API_KEY or not LLM_BASE_URL:
             raise RuntimeError(
                 "LLM_API_KEY 或 LLM_BASE_URL 未配置 "
@@ -285,13 +202,16 @@ class RealClient(_BaseClient):
                 f"BASE_URL={LLM_BASE_URL or '未配'})"
             )
 
-        url = LLM_BASE_URL.rstrip("/") + "/v1/chat/completions"
-        payload = json.dumps({
+        payload_dict = {
             "model": model,
             "messages": messages,
-            "response_format": {"type": "json_object"},  # DeepSeek 兼容项（§4 注）
             "temperature": 0.7,
-        }).encode("utf-8")
+        }
+        if include_response_format:
+            payload_dict["response_format"] = {"type": "json_object"}
+
+        url = LLM_BASE_URL.rstrip("/") + "/v1/chat/completions"
+        payload = json.dumps(payload_dict).encode("utf-8")
 
         req = urllib.request.Request(
             url, data=payload, method="POST",
@@ -354,6 +274,130 @@ class RealClient(_BaseClient):
 
 
 # ============================================================
+# RealClient —— S5 真实 LLM 接入（§4 v1.3.3 JSON 容错解析）
+# ============================================================
+class RealClient(_BaseRealClient):
+    """
+    真实 HTTP 调用 + JSON 容错解析三步（§4 v1.3.3）：
+      ① 首次 HTTP POST → 剥离 markdown 围栏 → json.loads → 结构校验 → return dict
+      ② ① 解析失败 → 重新调用一次 LLM（新 HTTP 请求、新输出）→ 剥离 → json.loads
+      ③ 第二次也失败 → raise RuntimeError → 外层降级 Mock
+
+    重试 1 次语义：重新调用 LLM（新 token），不是同一文本重复 parse。
+    不可重试的代码错误（AttributeError 等）直接 raise，不走重试循环。
+    """
+
+    # LLM system prompt：严格要求输出 JSON，字段结构与 Mock itinerary 一致
+    _SYSTEM_PROMPT = """你是一位资深旅行规划师。请为用户生成一份天衣无缝的旅行方案。
+
+严格输出 JSON，字段结构如下（不要输出任何 JSON 之外的文字，不要 markdown 围栏）：
+{
+  "origin": "出发城市",
+  "destination": "目的地城市",
+  "people": 人数,
+  "days": [
+    {
+      "day": 1,
+      "date": "YYYY-MM-DD",
+      "spots": [
+        {"name": "景点名", "duration_h": 数字小时, "ticket": 数字元}
+      ]
+    }
+  ],
+  "budget_summary": {
+    "total": 用户给的预算数字,
+    "estimated": 估算总花费（数字，含所有景点门票 + 餐饮 + 住宿 + 城际交通 + 市内交通）,
+    "currency": "CNY"
+  }
+}
+
+估算规则（estimated 必须尽量真实）：
+- 市内交通 50 元/天/团，餐饮 100 元/人/天
+- 酒店按 400 元/晚估算（行程中途住宿 1-6 晚）
+- 城际往返票按出发日景点前先加进去（600 元/人，只计一次）
+- 景点 ticket 字段直接填实际门票单价（元/人）
+- 所有合计：estimated = 城际 + Σ景点门票×人数 + 餐饮 + 市内交通 + 住宿"""
+
+    def call(self, tier, origin, destination, days, people, total_budget, extra_context=""):
+        model = LLM_MODEL_STRONG if tier == "strong" else LLM_MODEL_FAST
+        user_prompt_parts = [
+            f"请为 {people} 人规划从 {origin} 到 {destination} 的 {days} 天行程，"
+            f"总预算 ¥{total_budget}。每天安排 2-4 个景点，分布合理不赶路。"
+        ]
+
+        # S7 scan 接库：真实景点池拼进 prompt
+        if extra_context:
+            user_prompt_parts.append(
+                f"\n\n【真实景点池（从下方池中选择，禁止池外补充）】\n"
+                f"{extra_context}\n\n"
+                f"数据约束：你必须且只能从上方「真实景点池」中选择景点。"
+                f"不得编造池外不存在的景点或门票/时长等任何字段。"
+                f"预算 = Σ(景点 ticket × 人数) + 城际交通 + 市内交通 + 住宿 + 餐饮。"
+            )
+
+        user_prompt = "".join(user_prompt_parts)
+
+        messages = [
+            {"role": "system", "content": self._SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ]
+
+        # 容错解析三步：最多重试 2 次（首次 + 重试 1 次 = 2 次 HTTP 请求）
+        last_error = None
+        for attempt in range(2):
+            try:
+                raw_text = self._http_post(model, messages)
+            except _NON_RETRYABLE_ERRORS as e:
+                # 不可重试的代码错误：直接 raise，不继续循环（经验 2343764 类型）
+                raise RuntimeError(
+                    f"RealClient 内部代码错误（不可重试）: "
+                    f"{type(e).__name__}: {e}"
+                ) from e
+            except Exception as e:
+                # 可重试的网络/解析错误：标记后 continue 到下一次 attempt
+                last_error = f"HTTP/解析错误: {type(e).__name__}: {e}"
+                continue
+
+            parsed = self._parse_json_text(raw_text)
+            if parsed is not None:
+                # 结构校验：必须是 dict 且含 days 数组
+                if (isinstance(parsed, dict)
+                        and "days" in parsed
+                        and isinstance(parsed["days"], list)
+                        and len(parsed["days"]) > 0):
+                    # 补全缺失的 origin/destination/people（LLM 可能漏填）
+                    parsed.setdefault("origin", origin)
+                    parsed.setdefault("destination", destination)
+                    parsed.setdefault("people", people)
+                    # 补全 budget_summary（LLM 可能漏填或 estimated 为 null）
+                    bs = parsed.setdefault("budget_summary", {})
+                    bs.setdefault("total", total_budget)
+                    bs.setdefault("currency", "CNY")
+                    if bs.get("estimated") is None:
+                        bs["estimated"] = total_budget - 200
+                    print(
+                        f"[llm_gateway] RealClient attempt={attempt+1} "
+                        f"model={model} 成功解析 JSON 并通过结构校验 "
+                        f"(days={len(parsed['days'])})",
+                        file=sys.stderr,
+                    )
+                    return parsed
+                else:
+                    last_error = (
+                        f"JSON 解析成功但结构非法: "
+                        f"days={'有' if 'days' in parsed else '缺失'}/"
+                        f"days类型={type(parsed.get('days')).__name__}"
+                    )
+            else:
+                last_error = "JSON 容错解析失败（剥离 + json.loads 均失败）"
+
+        # 两次都失败 → raise → 外层降级 Mock
+        raise RuntimeError(
+            f"RealClient JSON 容错解析 2 次均失败 (model={model}): {last_error}"
+        )
+
+
+# ============================================================
 # 网关（唯一对外入口）—— S2 原样保留，降级链零改动
 # ============================================================
 def _get_client() -> _BaseClient:
@@ -363,9 +407,13 @@ def _get_client() -> _BaseClient:
 
 
 def call(tier: str, origin: str, destination: str,
-         days: int, people: int, total_budget: int) -> dict:
+         days: int, people: int, total_budget: int,
+         extra_context: str = "") -> dict:
     """
     统一入口——上层只调用此函数。
+
+    extra_context（S7 新增）：scan 接库的真实景点池文本。非空时拼进 prompt。
+    上层不传时（默认 ""），保持原有行为不变。
 
     降级链（S2 原样，零改动）：
       外层 try → client.call()
@@ -380,7 +428,7 @@ def call(tier: str, origin: str, destination: str,
     """
     client = _get_client()
     try:
-        result = client.call(tier, origin, destination, days, people, total_budget)
+        result = client.call(tier, origin, destination, days, people, total_budget, extra_context)
         # 结构校验：必须是 dict 且含 days 数组
         if not isinstance(result, dict) or "days" not in result or not isinstance(result["days"], list):
             raise RuntimeError(f"client 返回结构非法: type={type(result).__name__}")
@@ -406,3 +454,198 @@ def call(tier: str, origin: str, destination: str,
                 file=sys.stderr,
             )
             return dict(_HARDCODED_MINIMAL_ITINERARY)
+
+
+# ============================================================
+# S7：call_guide 独立入口 —— 导览撰稿（中英双语）
+# ============================================================
+# 三层降级链（与 call() 对称结构）：
+#   call_guide()
+#     ├─ RealGuideClient（HTTP POST，不发 response_format）
+#     │   ├─ 成功 → {"guide_cn":..., "guide_en":...}
+#     │   └─ 2 次解析均失败 → raise
+#     └─ MockGuideClient（固定样例模板，从 itinerary 抽景点名填）
+#         ├─ 成功 → {"guide_cn":..., "guide_en":...}
+#         └─ 失败 → _HARDCODED_GUIDE 字面量兜底
+
+_HARDCODED_GUIDE = {
+    "guide_cn": "导览词生成暂不可用，请稍后刷新重试。",
+    "guide_en": "Guide text generation unavailable, please refresh later.",
+}
+
+
+def _extract_itinerary_text(itinerary: dict) -> str:
+    """把 itinerary dict 转成 prompt 可读的精简文本（景点名 + 天数）。"""
+    if not isinstance(itinerary, dict):
+        return ""
+    days = itinerary.get("days", [])
+    lines = [f"行程概要：{itinerary.get('destination', '?')}，共 {len(days)} 天"]
+    for dp in days:
+        day = dp.get("day", "?")
+        spots = dp.get("spots", [])
+        names = [s.get("name", "?") for s in spots]
+        lines.append(f"Day {day}: {' → '.join(names)}")
+    return "\n".join(lines)
+
+
+class _RealGuideClient(_BaseRealClient):
+    """导览真实客户端——继承 _BaseRealClient 拿到共享的 _http_post / _parse_json_text。
+
+    不发 response_format（导览是非强约束 JSON 场景，prompt 里的 JSON 指令主导）。
+    """
+
+    _GUIDE_SYSTEM_PROMPT = """你是一位资深的中文旅行导览作者，精通双语（中/英）写作。
+
+请为给定行程撰写双语导览词，要求：
+1. 按天分段组织内容
+2. 逐景点讲述核心亮点、历史背景、参观建议顺序
+3. 中文 400-600 字，英文同量，结构与中文版对应
+4. 只基于行程列出的景点撰写，禁止编造行程中没有的景点
+
+输出 JSON（不要 markdown 围栏，不要 JSON 之外的文字）：
+{
+  "guide_cn": "中文导览词...",
+  "guide_en": "English guide text..."
+}"""
+
+    def call(self, tier, itinerary, destination, **_ignored):
+        """导览调用签名：(tier, itinerary, destination)。
+        **_ignored 兼容 _BaseClient.call 的 extra_context 参数（基类接口约束）。
+        """
+        model = LLM_MODEL_STRONG if tier == "strong" else LLM_MODEL_FAST
+        itinerary_text = _extract_itinerary_text(itinerary)
+        user_prompt = f"请为以下 {destination} 行程撰写双语导览词：\n{itinerary_text}"
+
+        messages = [
+            {"role": "system", "content": self._GUIDE_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ]
+
+        # 容错解析：最多 2 次 HTTP 请求
+        last_error = None
+        for attempt in range(2):
+            try:
+                raw_text = self._http_post(model, messages, include_response_format=False)
+            except _NON_RETRYABLE_ERRORS as e:
+                # 不可重试的代码错误：直接 raise，不继续循环
+                raise RuntimeError(
+                    f"RealGuideClient 内部代码错误（不可重试）: "
+                    f"{type(e).__name__}: {e}"
+                ) from e
+            except Exception as e:
+                last_error = f"HTTP/解析错误: {type(e).__name__}: {e}"
+                continue
+
+            parsed = self._parse_json_text(raw_text)
+            if parsed is not None and isinstance(parsed, dict):
+                guide_cn = parsed.get("guide_cn", "")
+                guide_en = parsed.get("guide_en", "")
+                if guide_cn and guide_en:
+                    print(
+                        f"[llm_gateway] RealGuideClient attempt={attempt+1} "
+                        f"model={model} 导览解析成功 (cn={len(guide_cn)}字, "
+                        f"en={len(guide_en)}字)",
+                        file=sys.stderr,
+                    )
+                    return {"guide_cn": guide_cn, "guide_en": guide_en}
+                last_error = "JSON 结构合法但缺 guide_cn/guide_en 字段"
+            else:
+                last_error = f"JSON 容错解析失败"
+
+        raise RuntimeError(
+            f"RealGuideClient JSON 容错解析 2 次均失败 (model={model}): {last_error}"
+        )
+
+
+class _MockGuideClient(_BaseClient):
+    """导览 Mock 客户端——从 itinerary 抽景点名填固定模板。"""
+
+    def call(self, tier, itinerary, destination):
+        try:
+            itinerary_text = _extract_itinerary_text(itinerary)
+            cn = self._build_cn_guide(destination, itinerary)
+            en = self._build_en_guide(destination, itinerary)
+            return {"guide_cn": cn, "guide_en": en}
+        except Exception:
+            return dict(_HARDCODED_GUIDE)
+
+    def _build_cn_guide(self, destination, itinerary):
+        days = itinerary.get("days", []) if isinstance(itinerary, dict) else []
+        lines = [f"【{destination}导览词】"]
+        for dp in days[:5]:   # 最多 5 天
+            day = dp.get("day", "?")
+            spots = dp.get("spots", [])
+            names = [s.get("name", "景点") for s in spots]
+            lines.append(f"\nDay {day}：{'、'.join(names)}。建议上午游览前几个经典景点，"
+                        f"下午安排购物或休闲，注意预留交通时间。")
+        if len(days) > 5:
+            lines.append(f"\n（还有 {len(days) - 5} 天行程未列出）")
+        return "\n".join(lines)
+
+    def _build_en_guide(self, destination, itinerary):
+        days = itinerary.get("days", []) if isinstance(itinerary, dict) else []
+        lines = [f"[{destination} English Guide]"]
+        for dp in days[:5]:
+            day = dp.get("day", "?")
+            spots = dp.get("spots", [])
+            names = [s.get("name", "Spot") for s in spots]
+            lines.append(f"\nDay {day}: {' → '.join(names)}. Recommended to start with "
+                        f"classical spots in the morning and leave shopping for the afternoon.")
+        if len(days) > 5:
+            lines.append(f"\n({len(days) - 5} more days not listed)")
+        return "\n".join(lines)
+
+
+def call_guide(tier: str, itinerary: dict, destination: str) -> dict:
+    """导览撰稿统一入口——上层只调用此函数。
+
+    降级链（三层，S2 结构对称）：
+      外层 try → RealGuideClient（走 call(tier=fast)，不发 response_format）
+          ├─ 成功 → {"guide_cn":..., "guide_en":...}
+          └─ 失败 → 降级 MockGuideClient
+      中间层 try → MockGuideClient（固定样例，从 itinerary 抽景点名填模板）
+          ├─ 成功 → {"guide_cn":..., "guide_en":...}
+          └─ 失败 → _HARDCODED_GUIDE 字面量兜底
+      极端兜底 → _HARDCODED_GUIDE
+    """
+    # 导览一律走 FAST 档（deepseek-chat）——自然语言散文足够用
+    # 用户传入的 tier 参数保留（兼容未来扩展），但默认走 fast
+    effective_tier = "fast" if tier != "strong" else "fast"
+
+    # 决定用真实还是 Mock GuideClient（走 _get_client 同 LLM_PROVIDER 判断）
+    real_guide = _RealGuideClient()
+    mock_guide = _MockGuideClient()
+
+    if LLM_PROVIDER == "real":
+        primary = real_guide
+        fallback = mock_guide
+    else:
+        primary = mock_guide
+        fallback = mock_guide   # Mock 模式下直接走 MockGuideClient
+
+    try:
+        result = primary.call(effective_tier, itinerary, destination)
+        if (isinstance(result, dict)
+                and result.get("guide_cn")
+                and result.get("guide_en")):
+            return result
+        raise RuntimeError("GuideClient 返回结构非法")
+    except Exception as e:
+        print(
+            f"[llm_gateway] call_guide tier={tier} provider={LLM_PROVIDER} "
+            f"primary={type(primary).__name__} 失败，降级 Mock: {e}",
+            file=sys.stderr,
+        )
+        try:
+            result = fallback.call(effective_tier, itinerary, destination)
+            if (isinstance(result, dict)
+                    and result.get("guide_cn")
+                    and result.get("guide_en")):
+                return result
+            raise RuntimeError("MockGuideClient 也返回结构非法")
+        except Exception as e2:
+            print(
+                f"[llm_gateway] call_guide Mock 降级也失败: {e2} → 返回字面量兜底",
+                file=sys.stderr,
+            )
+            return dict(_HARDCODED_GUIDE)

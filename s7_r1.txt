@@ -1,0 +1,2 @@
+data: {"status": "ask", "key": "clarify", "msg": "天数 9 超出有效范围 1-7，请重新指定"}
+

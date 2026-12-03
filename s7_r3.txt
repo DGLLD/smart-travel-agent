@@ -1,0 +1,22 @@
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 1 次回退：预算超支: 总计 4680 > 预算 1"}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 2 次回退：预算超支: 总计 4680 > 预算 1"}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "pick_day", "msg": "第 3 次回退：预算超支: 总计 4680 > 预算 1"}
+
+data: {"status": "result", "key": "no_solution", "msg": "已尝试 3 次仍无法满足约束（最近失败：预算超支: 总计 4680 > 预算 1）。请调整预算（当前 ¥1）或天数/人数后重试。"}
+

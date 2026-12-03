@@ -53,45 +53,68 @@ class State(TypedDict, total=False):
     ask: Optional[str]                    # ask/clarify 消息（None 表示不追问）
     error_msg: Optional[str]              # error 消息（技术故障）
     path: Optional[str]                   # 中间路由标记
+    # S7 新增：导览词（供 node_guide 输出 + 调试）
+    guide_cn: Optional[str]
+    guide_en: Optional[str]
 
 
 # ============================================================
-# dict → DailyPlan 转换层（S4 Mock 级填充）
+# dict → DailyPlan 转换层（S7：用库内真实数据替换 Mock 硬编码）
 # ============================================================
-# llm_gateway.call() 返回的 itinerary dict 不含 start_min / 坐标 /
-# 住宿价格 / 城际票价 —— S4 用固定 Mock 默认值让 validator 三规则能跑
-_MOCK_HOTEL_PRICE = 400       # 单晚房价（元）
-_MOCK_INTERCITY = 600         # 单人往返城际票（元）
-_MOCK_SPOT_LAT = 30.6586      # 宽窄巷子（默认填充，规则 C 能通过）
-_MOCK_SPOT_LNG = 104.0648
+# llm_gateway.call() 返回的 itinerary dict 不含 start_min —— 固定窗口排布不变。
+# S7 改动：ticket/duration_h/lat/lng 通过 match_spot_by_name 三层匹配拿库内真实值。
+_MOCK_HOTEL_PRICE = 400       # 单晚房价（元）—— 无库覆盖，保留 Mock
+_MOCK_INTERCITY = 600         # 单人往返城际票（元）—— 无库覆盖，保留 Mock
 
 
 def _itinerary_to_daily_plans(itinerary: dict) -> list[DailyPlan]:
     """把 llm_gateway 返回的 dict 转成 validator 需要的 DailyPlan 列表。
-    
-    固定窗口排布：每个景点 start_min = 上一个结束 + 30min buffer，
-    从 09:00 (540) 起排。所有景点填充固定坐标 → 规则 C 通过，
-    预算由规则 A 真实判定（§3.4 预算是 S4 验收核心）。
+
+    S7：优先用库内真实数据（ticket / duration_h / lat / lng），失配时
+    退用 LLM 输出字段。坐标不再硬编码——规则 C 能用真实几何距离判定。
     """
+    destination_name = itinerary.get("destination", "")
+    city_dict = destination_db.get_city(destination_name)
+    city_spots = city_dict["spots"] if city_dict else []
+
     daily_plans = []
     for i, day_data in enumerate(itinerary.get("days", [])):
         day_num = day_data.get("day", i + 1)
         spots = []
         cur_min = 540  # 09:00 起排
-        
+
         for spot_data in day_data.get("spots", []):
-            duration_h = spot_data.get("duration_h", 2)
+            llm_name = spot_data.get("name", "未知景点")
+            llm_ticket = spot_data.get("ticket", 0)
+            llm_duration_h = spot_data.get("duration_h", 2)
+
+            # S7：优先用库内真实数据
+            matched = destination_db.match_spot_by_name(llm_name, city_spots)
+            if matched:
+                name = matched["name"]
+                ticket = matched.get("ticket", llm_ticket)
+                duration_h = matched.get("duration_h", llm_duration_h)
+                lat = matched.get("lat", None)
+                lng = matched.get("lng", None)
+            else:
+                # 失配 → 退用 LLM 输出字段
+                name = llm_name
+                ticket = llm_ticket
+                duration_h = llm_duration_h
+                lat = None
+                lng = None
+
             duration_min = duration_h * 60
             spots.append(SpotVisit(
-                name=spot_data.get("name", "未知景点"),
-                ticket=spot_data.get("ticket", 0),
+                name=name,
+                ticket=ticket,
                 duration_min=duration_min,
                 start_min=cur_min,
-                lat=_MOCK_SPOT_LAT,
-                lng=_MOCK_SPOT_LNG,
+                lat=lat,
+                lng=lng,
             ))
             cur_min += duration_min + 30  # 游览时长 + 30min buffer
-        
+
         daily_plans.append(DailyPlan(
             day=day_num,
             spots=spots,
@@ -99,7 +122,7 @@ def _itinerary_to_daily_plans(itinerary: dict) -> list[DailyPlan]:
             intercity_ticket_per_person=_MOCK_INTERCITY if i == 0 else 0,
             is_travel_day=(i == 0 or i == len(itinerary["days"]) - 1),
         ))
-    
+
     return daily_plans
 
 
@@ -168,22 +191,57 @@ def node_init(state: State) -> dict:
     }
 
 
+def _build_spot_pool_text(destination: str, query: str) -> str:
+    """S7 scan 接库：retrieve + rerank(top_n=12) → LLM prompt 可读文本。
+
+    政策：rerank 返回全部候选（每城 6-8 景点），取 top_n=12 覆盖 5 天行程
+    所需 10-15 景点。禁止先截断再重排（S6 坑 1 规律）。
+    """
+    try:
+        candidates = destination_db.retrieve(destination, query)
+        if not candidates:
+            return ""   # 检索空 → 让 LLM 自由发挥（会被 rank 验证兜住）
+        reranked = destination_db.rerank(candidates, query, top_n=12)
+        lines = []
+        for r in reranked:
+            s = r.spot
+            intro = (s.get("intro_cn") or "")[:60]
+            lines.append(
+                f"[{s.get('category','')}] {s.get('name','')} | "
+                f"门票¥{s.get('ticket',0)} | {s.get('duration_h',2)}h | {intro}"
+            )
+        return "\n".join(lines)
+    except Exception:
+        return ""   # 接库失败 → 不让 scan 崩，让 LLM 自由发挥
+
+
 def node_scan(state: State) -> dict:
-    """N2 scan：调 llm_gateway.call()。
-    
+    """N2 scan：调 llm_gateway.call(tier=strong, extra_context=spot_pool_text)。
+
+    S7 改动：
+      - tier="fast" → "strong"（行程生成 JSON 强约束，STRONG 档能力更稳）
+      - scan 接库：retrieve + rerank(top_n=12) 拼真实景点池进 prompt
+      - prompt 硬约束"只允许从池内选点，禁止池外补充"
+
     修正 4：try/except 包全链失败 → error/technical_failure 通道。
-    llm_gateway.call() 按 §4 契约应永不抛异常；但全链（含硬编码兜底）
-    真失败时 → 发 error 事件，与业务无解（no_solution）严格分叉。
     """
     params = state.get("params", {})
     try:
+        # ====== S7 scan 接库：真实景点池 ======
+        query = (
+            f"{params['origin']}→{params['destination']} "
+            f"{params['days']}天 {params['people']}人"
+        )
+        spot_pool_text = _build_spot_pool_text(params["destination"], query)
+
         itinerary = llm_gateway.call(
-            "fast",
+            "strong",                          # S7：fast → strong（修订 1 发现的遗留 bug）
             params["origin"],
             params["destination"],
             params["days"],
             params["people"],
             params["total_budget"],
+            extra_context=spot_pool_text,      # S7：真实景点池透传到 prompt
         )
         events = [{
             "status": "processing",
@@ -293,13 +351,62 @@ def node_pick_day(state: State) -> dict:
 
 
 def node_compose(state: State) -> dict:
-    """N5 compose：发 processing/compose + result/done"""
+    """N5 compose（S7 拆分）：只发 processing/compose。
+
+    S7：done 帧职责移到 node_guide —— compose 只发整合中提示，
+    让 guide 节点统一承担"导览 → done"的终态收口职责，确保帧序铁律
+    compose processing → guide_cn → guide_en → done result 严格遵守。
+    """
+    return {
+        "path": "guide",  # S7：后续条件边从 guide 进入
+        "sse_events": [
+            {"status": "processing", "key": "compose", "msg": "整合最终行程中..."},
+        ],
+    }
+
+
+def node_guide(state: State) -> dict:
+    """N6 guide（S7 新增）：导览撰稿 + 终态收口（修订 1 终态锁）。
+
+    修订 1：终态锁保证 done 帧无条件发出。结构：
+      try → call_guide 成功 → cn/guide_en 正常文本
+      except → 降级样例文本（不阻塞 done）
+      两条分支最后统一 emit guide_cn → guide_en → done
+
+    SSE 帧序：compose processing（上节点发）→ guide_cn → guide_en → done result
+    """
+    params = state.get("params", {})
     itinerary = state.get("itinerary")
+
+    # 修订 1 可选加固：对 itinerary=None 加防御（正常链路不会发生）
+    if itinerary is None:
+        itinerary = {"destination": params.get("destination", ""), "days": []}
+
+    # 成功链 / 降级链 二选一（但都走到同一个终态 append）
+    try:
+        result = llm_gateway.call_guide(
+            "fast", itinerary, params.get("destination", "")
+        )
+        cn_text = result.get("guide_cn", "")
+        en_text = result.get("guide_en", "")
+    except Exception:
+        # 降级样例文本——不阻塞 done（符合修订 1 的终态锁）
+        dest = params.get("destination", "目的地")
+        cn_text = f"导览词生成暂不可用，请稍后刷新重试。（{dest}行程已就绪）"
+        en_text = f"Guide text generation unavailable. ({dest} itinerary ready.)"
+
+    # 修订 1 核心：done 帧无条件发出，位置固定在 guide_cn/guide_en 之后
     events = [
-        {"status": "processing", "key": "compose", "msg": "整合最终行程中..."},
+        {"status": "streaming", "key": "guide_cn", "msg": cn_text},
+        {"status": "streaming", "key": "guide_en", "msg": en_text},
         {"status": "result", "key": "done", "msg": itinerary},
     ]
-    return {"path": "end", "sse_events": events}
+    return {
+        "guide_cn": cn_text,
+        "guide_en": en_text,
+        "path": "end",
+        "sse_events": events,
+    }
 
 
 # ============================================================
@@ -346,8 +453,8 @@ def route_after_pick_day(state: State) -> str:
 # ============================================================
 def _build_graph():
     """构建 LangGraph StateGraph。
-    
-    设计图：
+
+    设计图（S7 六节点，新增 guide）：
         START ──► init ──┬─ [ask] ──► END
                          ├─ [error] ─► END
                          └─ [scan] ─► scan ──┬─ [error] ─► END
@@ -358,20 +465,23 @@ def _build_graph():
                                    compose             scan（回退）           END
                                       │
                                       ▼
-                                     END
+                                    guide ──► END
+                                      ↑
+                           guide 发 guide_cn → guide_en → done
     """
     sg = StateGraph(State)
-    
-    # 五个节点
+
+    # 六个节点（S7 新增 guide）
     sg.add_node("init", node_init)
     sg.add_node("scan", node_scan)
     sg.add_node("rank", node_rank)
     sg.add_node("pick_day", node_pick_day)
     sg.add_node("compose", node_compose)
-    
+    sg.add_node("guide", node_guide)    # S7 新增
+
     # 起点
     sg.add_edge(START, "init")
-    
+
     # init 后条件边（S6 新增 no_solution 分支 → END；原 ask/error/scan 不变）
     sg.add_conditional_edges("init", route_after_init, {
         "no_solution": END,   # S6：在库校验失败（业务无解）
@@ -379,16 +489,16 @@ def _build_graph():
         "error": END,
         "scan": "scan",
     })
-    
+
     # scan 后条件边（修正 4：全链 error → END）
     sg.add_conditional_edges("scan", route_after_scan, {
         "error": END,
         "rank": "rank",
     })
-    
+
     # rank → pick_day（无条件直连）
     sg.add_edge("rank", "pick_day")
-    
+
     # pick_day 后条件边（修正 3：no_solution 分支 → END）
     sg.add_conditional_edges("pick_day", route_after_pick_day, {
         "compose": "compose",
@@ -396,10 +506,11 @@ def _build_graph():
         "no_solution": END,
         "error": END,
     })
-    
-    # compose → END
-    sg.add_edge("compose", END)
-    
+
+    # S7：compose → guide（不再到 END），guide → END
+    sg.add_edge("compose", "guide")
+    sg.add_edge("guide", END)
+
     return sg.compile()
 
 

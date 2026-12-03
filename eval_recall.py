@@ -67,7 +67,7 @@ def evaluate_city(city: str, queries_truths):
     for query, expected in queries_truths:
         init_all = destination_db.retrieve(city, query)   # 全部候选，不截断
         pre_top5 = init_all[:5]                           # 前：BM25 初检序 top-5
-        post_top5 = destination_db.rerank(init_all, query)  # 后：从全部候选重选 top-5
+        post_top5 = destination_db.rerank(init_all, query, top_n=5)  # 后：显式 top_n=5，维持 Recall@5 评测口径
 
         pre_hit = sum(1 for r in pre_top5 if r.spot.get("name") in expected)
         post_hit = sum(1 for r in post_top5 if r.spot.get("name") in expected)

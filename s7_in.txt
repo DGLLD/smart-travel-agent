@@ -1,0 +1,14 @@
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+
+data: {"status": "streaming", "key": "guide_cn", "msg": "【成都导览词】\n\nDay 1：宽窄巷子历史文化区、春熙路。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 2：成都大熊猫繁育研究基地、武侯祠博物馆、锦里古街。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 3：都江堰景区、杜甫草堂。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 4：青城山、春熙路。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。\n\nDay 5：宽窄巷子历史文化区、锦里古街。建议上午游览前几个经典景点，下午安排购物或休闲，注意预留交通时间。"}
+
+data: {"status": "streaming", "key": "guide_en", "msg": "[成都 English Guide]\n\nDay 1: 宽窄巷子历史文化区 → 春熙路. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 2: 成都大熊猫繁育研究基地 → 武侯祠博物馆 → 锦里古街. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 3: 都江堰景区 → 杜甫草堂. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 4: 青城山 → 春熙路. Recommended to start with classical spots in the morning and leave shopping for the afternoon.\n\nDay 5: 宽窄巷子历史文化区 → 锦里古街. Recommended to start with classical spots in the morning and leave shopping for the afternoon."}
+
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "people": 2, "days": [{"day": 1, "date": "2026-05-10", "spots": [{"name": "宽窄巷子历史文化区", "duration_h": 3, "ticket": 0}, {"name": "春熙路", "duration_h": 3, "ticket": 0}]}, {"day": 2, "date": "2026-05-11", "spots": [{"name": "成都大熊猫繁育研究基地", "duration_h": 4, "ticket": 55}, {"name": "武侯祠博物馆", "duration_h": 2, "ticket": 50}, {"name": "锦里古街", "duration_h": 2, "ticket": 0}]}, {"day": 3, "date": "2026-05-12", "spots": [{"name": "都江堰景区", "duration_h": 4, "ticket": 80}, {"name": "杜甫草堂", "duration_h": 2, "ticket": 50}]}, {"day": 4, "date": "2026-05-13", "spots": [{"name": "青城山", "duration_h": 5, "ticket": 80}, {"name": "春熙路", "duration_h": 3, "ticket": 0}]}, {"day": 5, "date": "2026-05-14", "spots": [{"name": "宽窄巷子历史文化区", "duration_h": 3, "ticket": 0}, {"name": "锦里古街", "duration_h": 2, "ticket": 0}]}], "budget_summary": {"total": 8000, "estimated": 4680, "currency": "CNY"}}}
+
