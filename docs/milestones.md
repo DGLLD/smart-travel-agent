@@ -432,6 +432,34 @@ data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destinati
 - **坑 4**（降级链的价值实战确认）：向量层 broken 期间产品零影响——高级能力必须有保险绳，且保险绳本身要被真实触发测到。生产请求 2 retrieve 0.860s 触发 broken 后，后续请求自动走 BM25，用户无感知。→ **规律**：降级链的"可退化性"要在验收时被真实触发（而不是只写代码不测试），才能证明保险绳有效。
 - **已知残项**（移交 S7.6）：broken 永久粘滞过狠（一次误杀永久降级）；并发 retrieve 抖动可集体误杀；激活路线 = S8 偏好输入框 + S11 语料扩容（v1.4.3 修订）。
 
+## S7.6：estimated 唯一来源接线 + prompt 补住宿公式 + retrieve broken 去粘滞化（2026-12-06 闭环）
+
+**验收时间**：2026-12-06
+**变更范围**：planner.py / llm_gateway.py / destination_db.py（git diff --stat 实测：21 / 19 / 84 行变更，合计 +90/-34）/ 新增 test_s76_estimated.py + test_s76_recovery.py
+**验证结果**：pytest 115 passed in 513.63s（110 基线 + 5 新增）；curl.exe -N（中文参数百分号编码）实测 /api/stream，7 帧 5074 字节、历时 1 分 08 秒；done 帧 estimated=4680，人工按 §3.3 用 done 帧实际景点 + 库内票价逐项累加（315×2+1200+1600+250+1000=4680）逐字一致；sk- 检测无敏感信息
+
+### 任务 ① estimated 唯一来源接线
+- **解决**：done 帧 estimated 由 validator.check_budget §3.3 口径累加，LLM 自算值不作为依据
+- **实现**：planner.node_guide 从 validation_result.rule_a.grand_total 注入 budget_summary.estimated
+- **代价**：无（templates/index.html 字段名不变；validator.py 零改动）
+
+### 任务 ② llm_gateway prompt 补住宿公式
+- **解决**：prompt 未写全 ceil(people/2) 住宿公式
+- **实现**：RealClient._SYSTEM_PROMPT 按 spec §3.3 逐字对齐五段预算公式
+- **代价**：prompt 数字 600/400 标注了与 planner 常量同源的风险注释
+
+### 任务 ③ retrieve broken 去粘滞化
+- **解决**：运行时超时永久降级 BM25，进程内不可恢复
+- **实现**：retrieve 运行时超时/异常不再写 _VECTOR_BROKEN（那是初始化永久坏的语义）；每次调用自动重试向量路径
+- **代价**：新增观测计数器（纯日志，无行为依赖）；初始化永久 broken 语义完全保留
+- **验收**：R-1 spy 断言 — 连续 2 次超时后第 3 次自动走回向量路径；R-3 spy 断言 — 永久 broken 时 100 次调用永不尝试向量路径
+
+### 踩坑 → 学到
+1. MockClient 硬编码 ticket ≠ 库内真实门票价（match_spot_by_name 覆盖）— 测试断言必须用真实链路值（check_budget 返回），不能用 MockClient 硬编码值口算
+2. monkeypatch 返回值若需修改必须先 deepcopy（LangGraph 引用传递，上游 patch 的副作用会串到下游 state）
+3. threading.Lock 不能通过 type() 创建，进程级常量无需每个用例重置——只需把保护的全局计数器 reset 为 0 即可
+4. PowerShell 下 curl.exe 手打中文 URL 未做百分号编码 → 服务端收到乱码 destination → 在库校验 no_solution 单帧即断（241 字节），证据文件只抓到一个错误帧。**学到**：抓 SSE 证据时中文参数必须预编码（origin=%E6%9D%AD%E5%B7%9E&destination=%E6%88%90%E9%83%BD），与 spec §3.1 "encodeURIComponent 处理中文"同源；收到异常短响应先查编码再查代码
+
 ---
 
 **实测证据**（逐条按原始 txt 文件原文；无对应 txt 的标注"要点摘录（非原文）"）

@@ -99,6 +99,14 @@ _VECTOR_META_PATH = Path(__file__).parent / "data" / "vector_index_meta.json"
 _VECTOR_BROKEN = False                  # BGE-M3 加载/构建 FAISS 索引失败 → True
 _RERANKER_BROKEN = False               # bge-reranker-base 加载失败 → True
 
+# S7.6：运行时恢复观测计数器（去粘滞化）
+# 语义：运行时超时/异常不再写 _VECTOR_BROKEN（那是"初始化永久坏"的语义），
+# 只累加这个计数器做 stderr 观测日志。每次调用都尝试向量路径，超时当轮降级 BM25，
+# 下一次调用自动重试——恢复不需要显式分支，重试就是默认行为。
+_VECTOR_RETRIEVE_FAIL_COUNT = 0
+_VECTOR_RETRIEVE_FAIL_LOCK = threading.Lock()
+_VECTOR_RETRIEVE_FAIL_THRESHOLD = 2   # 仅用于日志打印，无行为依赖
+
 # S7.5-F1: Flask threaded=True 同进程并发竞态修复（裁决 2026-12-05）
 # Flask threaded=True 为每个请求 spawn 新线程 — 并发请求同时进入 _ensure_vector_loaded
 # 无锁时三个线程同时过 broken 检查 → 三次并发 BGEM3FlagModel() + warmup（E6 实锤）
@@ -717,43 +725,65 @@ def _vector_retrieve(city: str, query: str) -> list[SpotResult]:
 # 对外接口 —— retrieve（向量优先，失败降级 BM25）
 # ============================================================
 def retrieve(city: str, query: str) -> list[SpotResult]:
-    """检索入口 — S7.5：向量优先，失败永久降级 BM25。
+    """检索入口 — S7.6：向量优先，运行时超时不再永久降级（去粘滞化）。
 
     返回全部候选，按分数降序排列（不截断）。调用方可按需切片 [:5]。
 
-    降级条件（永久降级，与初始化同口径）：
-      - _VECTOR_BROKEN=True → 直接走 BM25
+    永久降级（与初始化同口径，_ensure_vector_loaded 内部设）：
+      - _VECTOR_BROKEN=True（BGE-M3/FAISS 加载失败）→ 直接走 BM25
       - _VECTOR_PREFERRED=False → 强制 BM25
-      - 向量路径超时（> _VECTOR_RETRIEVE_TIMEOUT_SEC）→ 设 broken 永久降级
-      - 向量路径任何异常 → 设 broken 永久降级
-    """
-    global _VECTOR_BROKEN
 
-    if _VECTOR_PREFERRED and not _VECTOR_BROKEN:
-        ready = _ensure_vector_loaded()
-        if ready:
-            t0 = time.time()
-            try:
-                results = _vector_retrieve(city, query)
-                elapsed = time.time() - t0
-                if elapsed > _VECTOR_RETRIEVE_TIMEOUT_SEC + 0.05:  # 2.0s 阈值 + 50ms CPU 抖动容差，人工裁决 2026-12-05
-                        # 生产实测单条 encode 0.687-0.860s，2.0s 留足并发膨胀余量（裁决依据）
-                    print(
-                        f"[destination_db] 向量 retrieve 超时 ({elapsed:.3f}s > {_VECTOR_RETRIEVE_TIMEOUT_SEC}s)，设 broken 永久降级 BM25",
-                        file=sys.stderr,
-                    )
-                    _VECTOR_BROKEN = True
-                    return _bm25_retrieve(city, query)
-                return results
-            except Exception as e:
+    运行时行为（S7.6 去粘滞化）：
+      - 每次调用都尝试向量路径（除非永久 broken）
+      - 超时/异常 → 当轮降级 BM25，**不写 _VECTOR_BROKEN**，只累加观测计数器
+      - 下一次调用自动重试向量路径（恢复不需要显式分支，重试就是默认行为）
+    """
+    global _VECTOR_RETRIEVE_FAIL_COUNT
+
+    # 快速路径：永久 broken（初始化失败）或强制 BM25 → 不走向量
+    if not _VECTOR_PREFERRED or _VECTOR_BROKEN:
+        return _bm25_retrieve(city, query)
+
+    ready = _ensure_vector_loaded()
+    if not ready:
+        return _bm25_retrieve(city, query)
+
+    t0 = time.time()
+    try:
+        results = _vector_retrieve(city, query)
+        elapsed = time.time() - t0
+
+        if elapsed > _VECTOR_RETRIEVE_TIMEOUT_SEC + 0.05:
+            # 运行时超时：当轮降级 BM25，但不设 _VECTOR_BROKEN——下一次调用自动重试向量
+            with _VECTOR_RETRIEVE_FAIL_LOCK:
+                _VECTOR_RETRIEVE_FAIL_COUNT += 1
                 print(
-                    f"[destination_db] 向量 retrieve 异常: {e}，设 broken 永久降级 BM25",
+                    f"[destination_db] 向量 retrieve 超时 ({elapsed:.3f}s), "
+                    f"连续失败 {_VECTOR_RETRIEVE_FAIL_COUNT}/{_VECTOR_RETRIEVE_FAIL_THRESHOLD}",
                     file=sys.stderr,
                 )
-                _VECTOR_BROKEN = True
-                return _bm25_retrieve(city, query)
+            return _bm25_retrieve(city, query)
 
-    return _bm25_retrieve(city, query)
+        # 成功：清零观测计数器
+        with _VECTOR_RETRIEVE_FAIL_LOCK:
+            if _VECTOR_RETRIEVE_FAIL_COUNT > 0:
+                print(
+                    f"[destination_db] 向量 retrieve 成功，清零连续失败计数",
+                    file=sys.stderr,
+                )
+                _VECTOR_RETRIEVE_FAIL_COUNT = 0
+        return results
+
+    except Exception as e:
+        # 运行时异常：同超时处理——不永久 broken
+        with _VECTOR_RETRIEVE_FAIL_LOCK:
+            _VECTOR_RETRIEVE_FAIL_COUNT += 1
+            print(
+                f"[destination_db] 向量 retrieve 异常: {e}, "
+                f"连续失败 {_VECTOR_RETRIEVE_FAIL_COUNT}/{_VECTOR_RETRIEVE_FAIL_THRESHOLD}",
+                file=sys.stderr,
+            )
+        return _bm25_retrieve(city, query)
 
 
 # ============================================================

@@ -29,6 +29,7 @@ import llm_gateway
 from validator import (
     SpotVisit,
     DailyPlan,
+    check_budget,
     validate_itinerary,
 )
 
@@ -377,10 +378,30 @@ def node_guide(state: State) -> dict:
     """
     params = state.get("params", {})
     itinerary = state.get("itinerary")
+    validation_result = state.get("validation_result")
+    daily_plans = state.get("daily_plans", [])
 
     # 修订 1 可选加固：对 itinerary=None 加防御（正常链路不会发生）
     if itinerary is None:
         itinerary = {"destination": params.get("destination", ""), "days": []}
+
+    # === S7.6 任务 ①：estimated 唯一来源（validator.check_budget §3.3 口径累加值）===
+    # spec §3.3 末行：done 帧 estimated 必须等于校验引擎累加值，LLM 自算值不作为依据
+    # 优先从 validation_result.rule_a（rank 节点写的 dict）取 grand_total；
+    # 若 rule_a 缺失（理论不该：成功链一定经过 rank → pick_day → compose → guide），
+    # 从 daily_plans 用 check_budget 重算一次兜底。
+    engine_grand_total = None
+    if validation_result and validation_result.rule_a:
+        engine_grand_total = validation_result.rule_a.get("grand_total")
+    if engine_grand_total is None and daily_plans:
+        engine_grand_total = check_budget(
+            params["people"], params["days"], params["total_budget"], daily_plans
+        )["grand_total"]
+
+    if engine_grand_total is not None:
+        bs = itinerary.setdefault("budget_summary", {})
+        bs["estimated"] = engine_grand_total
+    # ============================================================================
 
     # 成功链 / 降级链 二选一（但都走到同一个终态 append）
     try:

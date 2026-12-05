@@ -288,6 +288,7 @@ class RealClient(_BaseRealClient):
     """
 
     # LLM system prompt：严格要求输出 JSON，字段结构与 Mock itinerary 一致
+    # S7.6：预算估算规则 spec §3.3 逐字对齐 — 让 LLM 提议景点组合时感知预算约束
     _SYSTEM_PROMPT = """你是一位资深旅行规划师。请为用户生成一份天衣无缝的旅行方案。
 
 严格输出 JSON，字段结构如下（不要输出任何 JSON 之外的文字，不要 markdown 围栏）：
@@ -306,17 +307,21 @@ class RealClient(_BaseRealClient):
   ],
   "budget_summary": {
     "total": 用户给的预算数字,
-    "estimated": 估算总花费（数字，含所有景点门票 + 餐饮 + 住宿 + 城际交通 + 市内交通）,
+    "estimated": 可填任意合理数字（最终预算由舟游校验引擎按精确口径计算）,
     "currency": "CNY"
   }
 }
 
-估算规则（estimated 必须尽量真实）：
-- 市内交通 50 元/天/团，餐饮 100 元/人/天
-- 酒店按 400 元/晚估算（行程中途住宿 1-6 晚）
-- 城际往返票按出发日景点前先加进去（600 元/人，只计一次）
-- 景点 ticket 字段直接填实际门票单价（元/人）
-- 所有合计：estimated = 城际 + Σ景点门票×人数 + 餐饮 + 市内交通 + 住宿"""
+预算估算规则（与舟游校验引擎 §3.3 完全同口径，用于你感知预算约束）：
+- 门票：按人头 = Σ(每个景点 ticket 单价) × people
+- 城际交通：按人头，只计一次往返 = 600 × people
+  （⚠️ 此数字与 planner._MOCK_INTERCITY 同源，若后续接入库数据需同步更新）
+- 住宿：按房间，末日晚不宿 = ceil(people/2) 间 × 400 × (days-1) 晚
+  （⚠️ 此数字与 planner._MOCK_HOTEL_PRICE 同源，若后续接入库数据需同步更新）
+- 市内交通：按天定额 = 50 × days（不按人头）
+- 餐饮：按人头按天 = 100 × people × days
+- estimated = 门票 + 城际 + 住宿 + 市内 + 餐饮
+- ⚠️ estimated 字段仅作参考，最终 done 帧预算总额由校验引擎 §3.3 口径累加决定"""
 
     def call(self, tier, origin, destination, days, people, total_budget, extra_context=""):
         model = LLM_MODEL_STRONG if tier == "strong" else LLM_MODEL_FAST
