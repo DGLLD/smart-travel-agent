@@ -1,0 +1,273 @@
+﻿START bge-m3
+python : 
+所在位置 行:15 字符: 1653
++ ... M = 'dumb'; python -c "import os; os.environ['HF_ENDPOINT']='https:// ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Fetching 30 files:   0%|          | 0/30 [00:00<?, ?it/s]C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-
+packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to 
+efficiently store duplicated files but your machine does not support them in C:\Users\周艺侬\.cache\huggingface\hub. Cachi
+ng files will still work but in a degraded version that might require more space on your disk. This warning can be disa
+bled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.c
+o/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In ord
+er to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-
+device-for-development
+  warnings.warn(message)
+C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py:150: UserWarnin
+g: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does 
+not support them in C:\Users\周艺侬\.cache\huggingface\hub\models--BAAI--bge-m3. Caching files will still work but in a de
+graded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_
+SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#
+limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In ord
+er to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-
+device-for-development
+  warnings.warn(message)
+
+Fetching 30 files:   3%|▎         | 1/30 [00:01<00:42,  1.45s/it]
+Fetching 30 files:   7%|▋         | 2/30 [00:02<00:32,  1.16s/it]
+Fetching 30 files:  10%|█         | 3/30 [00:02<00:21,  1.28it/s]
+Fetching 30 files:  13%|█▎        | 4/30 [00:03<00:16,  1.60it/s]
+Fetching 30 files:  13%|█▎        | 4/30 [00:18<02:01,  4.67s/it]
+Traceback (most recent call last):
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 86
+9, in hf_raise_for_status
+    response.raise_for_status()
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx2\_models.py", line 840, in raise_f
+or_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx2.HTTPStatusError: Client error '403 Forbidden' for url 'https://hf-mirror.com/api/resolve-cache/models/BAAI/bge-m
+3/5617a9f61b028005a4858fdac845db406aefb181/imgs%2F.DS_Store?%2FBAAI%2Fbge-m3%2Fresolve%2F5617a9f61b028005a4858fdac845db
+406aefb181%2Fimgs%2F.DS_Store=&etag=%225008ddfcf53c02e82d7eee2e57c38e5672ef89f6%22'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_validators.py", l
+ine 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 27
+7, in _inner
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\_snapshot_download.py", 
+line 545, in snapshot_download
+    hf_thread_map(
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\tqdm.py", line 441
+, in hf_thread_map
+    results[future_to_index[future]] = future.result()
+                                       ^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 449, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\_base.py", line 401, in __get_resul
+t
+    raise self._exception
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\_snapshot_download.py", 
+line 525, in _inner_hf_hub_download
+    hf_hub_download(  # type: ignore
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_validators.py", l
+ine 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 27
+7, in _inner
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py", line 
+1048, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py", line 
+1286, in _hf_hub_download_to_cache_dir
+    _download_to_tmp_and_move(
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py", line 
+2050, in _download_to_tmp_and_move
+    http_get(
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_validators.py", l
+ine 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py", line 
+402, in http_get
+    hf_raise_for_status(response)
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 97
+6, in hf_raise_for_status
+    raise _format(HfHubHTTPError, message, response) from e
+huggingface_hub.errors.HfHubHTTPError: 403 Forbidden: None.
+Cannot access content at: https://hf-mirror.com/api/resolve-cache/models/BAAI/bge-m3/5617a9f61b028005a4858fdac845db406a
+efb181/imgs%2F.DS_Store?%2FBAAI%2Fbge-m3%2Fresolve%2F5617a9f61b028005a4858fdac845db406aefb181%2Fimgs%2F.DS_Store=&etag=
+%225008ddfcf53c02e82d7eee2e57c38e5672ef89f6%22.
+Make sure your token has the correct permissions.
+START bge-m3
+python : 
+所在位置 行:15 字符: 1653
++ ... M = 'dumb'; python -c "import os; os.environ['HF_ENDPOINT']='https:// ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Fetching 23 files:   0%|          | 0/23 [00:00<?, ?it/s]C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-
+packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to 
+efficiently store duplicated files but your machine does not support them in C:\Users\周艺侬\.cache\huggingface\hub. Cachi
+ng files will still work but in a degraded version that might require more space on your disk. This warning can be disa
+bled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.c
+o/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In ord
+er to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-
+device-for-development
+  warnings.warn(message)
+C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py:150: UserWarnin
+g: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does 
+not support them in C:\Users\周艺侬\.cache\huggingface\hub\models--BAAI--bge-m3. Caching files will still work but in a de
+graded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_
+SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#
+limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In ord
+er to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-
+device-for-development
+  warnings.warn(message)
+
+Fetching 23 files:  30%|███       | 7/23 [00:02<00:04,  3.29it/s]
+Fetching 23 files:  35%|███▍      | 8/23 [00:02<00:04,  3.16it/s]
+Fetching 23 files:  39%|███▉      | 9/23 [00:03<00:05,  2.70it/s]
+Fetching 23 files:  43%|████▎     | 10/23 [00:03<00:04,  3.18it/s]
+Fetching 23 files:  48%|████▊     | 11/23 [00:03<00:03,  3.14it/s]
+Fetching 23 files:  52%|█████▏    | 12/23 [00:03<00:03,  3.34it/s]
+Fetching 23 files:  57%|█████▋    | 13/23 [00:04<00:04,  2.30it/s]
+Fetching 23 files:  61%|██████    | 14/23 [00:04<00:03,  2.40it/s]
+Fetching 23 files:  65%|██████▌   | 15/23 [00:06<00:04,  1.68it/s]
+Fetching 23 files:  70%|██████▉   | 16/23 [00:07<00:06,  1.14it/s]
+Fetching 23 files:  74%|███████▍  | 17/23 [00:13<00:13,  2.23s/it]
+Fetching 23 files:  78%|███████▊  | 18/23 [00:13<00:08,  1.71s/it]
+Fetching 23 files:  83%|████████▎ | 19/23 [00:38<00:33,  8.48s/it]
+Fetching 23 files:  87%|████████▋ | 20/23 [01:04<00:41, 13.75s/it]
+Fetching 23 files:  91%|█████████▏| 21/23 [01:28<00:33, 16.74s/it]
+Fetching 23 files:  96%|█████████▌| 22/23 [19:25<05:33, 333.12s/it]
+Fetching 23 files: 100%|██████████| 23/23 [21:36<00:00, 272.93s/it]
+Fetching 23 files: 100%|██████████| 23/23 [21:36<00:00, 56.38s/it] 
+Traceback (most recent call last):
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 86
+9, in hf_raise_for_status
+    response.raise_for_status()
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx2\_models.py", line 840, in raise_f
+or_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx2.HTTPStatusError: Client error '429 Too Many Requests' for url 'https://hf-mirror.com/api/models/BAAI/bge-reranke
+r-base/revision/main'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\_snapshot_download.py", 
+line 280, in snapshot_download
+    repo_info = api.repo_info(repo_id=repo_id, repo_type=repo_type, revision=revision)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_validators.py", l
+ine 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\hf_api.py", line 3551, i
+n repo_info
+    return method(
+           ^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_validators.py", l
+ine 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\hf_api.py", line 3231, i
+n model_info
+    hf_raise_for_status(r)
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 99
+6, in hf_raise_for_status
+    raise _format(HfHubHTTPError, message, response) from e
+huggingface_hub.errors.HfHubHTTPError: (Request ID: Root=1-6b12dcf8-645947cc5ca981aa16ea614b;070a4e20-d82d-44a3-98f4-c4
+2b2c8732b3)
+
+429 Too Many Requests: you have reached your 'api' rate limit.
+Retry after 7 seconds (0/10000 requests remaining in current 300s window).
+Url: https://hf-mirror.com/api/models/BAAI/bge-reranker-base/revision/main.
+We had to rate limit you, you hit the quota of 10000 api requests per 5 minutes period. Enable "Higher Hub rate limits"
+ in your organization's Network Security settings (https://huggingface.co/organizations/ci-org/settings/network-securit
+y) to get higher limits. See https://huggingface.co/docs/hub/rate-limits
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_validators.py", l
+ine 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\utils\_http.py", line 27
+7, in _inner
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\_snapshot_download.py", 
+line 404, in snapshot_download
+    raise LocalEntryNotFoundError(
+huggingface_hub.errors.LocalEntryNotFoundError: Got: HfHubHTTPError: (Request ID: Root=1-6b12dcf8-645947cc5ca981aa16ea6
+14b;070a4e20-d82d-44a3-98f4-c42b2c8732b3)
+
+429 Too Many Requests: you have reached your 'api' rate limit.
+Retry after 7 seconds (0/10000 requests remaining in current 300s window).
+Url: https://hf-mirror.com/api/models/BAAI/bge-reranker-base/revision/main.
+We had to rate limit you, you hit the quota of 10000 api requests per 5 minutes period. Enable "Higher Hub rate limits"
+ in your organization's Network Security settings (https://huggingface.co/organizations/ci-org/settings/network-securit
+y) to get higher limits. See https://huggingface.co/docs/hub/rate-limits
+An error happened while trying to locate the files on the Hub, and we cannot find the appropriate snapshot folder for t
+he specified revision on the local disk. Please check your internet connection and try again.
+DONE bge-m3 -> C:\Users\周艺侬\.cache\huggingface\hub\models--BAAI--bge-m3\snapshots\5617a9f61b028005a4858fdac845db406aefb181
+START bge-reranker-base
+RETRY bge-reranker-base after rate limit
+python : 
+所在位置 行:15 字符: 1780
++ ... lyContinue; python -c "import os; os.environ['HF_ENDPOINT']='https:// ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Fetching 10 files:   0%|          | 0/10 [00:00<?, ?it/s]C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-
+packages\huggingface_hub\file_download.py:150: UserWarning: `huggingface_hub` cache-system uses symlinks by default to 
+efficiently store duplicated files but your machine does not support them in C:\Users\周艺侬\.cache\huggingface\hub. Cachi
+ng files will still work but in a degraded version that might require more space on your disk. This warning can be disa
+bled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.c
+o/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In ord
+er to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-
+device-for-development
+  warnings.warn(message)
+C:\Users\周艺侬\AppData\Local\Programs\Python\Python312\Lib\site-packages\huggingface_hub\file_download.py:150: UserWarnin
+g: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does 
+not support them in C:\Users\周艺侬\.cache\huggingface\hub\models--BAAI--bge-reranker-base. Caching files will still work 
+but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_H
+UB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/ho
+w-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In ord
+er to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-
+device-for-development
+  warnings.warn(message)
+
+Fetching 10 files:  10%|█         | 1/10 [00:01<00:17,  1.92s/it]
+Fetching 10 files:  20%|██        | 2/10 [00:02<00:07,  1.03it/s]
+Fetching 10 files:  30%|███       | 3/10 [00:02<00:04,  1.46it/s]
+Fetching 10 files:  40%|████      | 4/10 [00:03<00:03,  1.52it/s]
+Fetching 10 files:  50%|█████     | 5/10 [00:03<00:02,  1.76it/s]
+Fetching 10 files:  60%|██████    | 6/10 [00:06<00:05,  1.44s/it]
+Fetching 10 files:  70%|███████   | 7/10 [00:23<00:19,  6.49s/it]
+Fetching 10 files:  80%|████████  | 8/10 [15:06<09:31, 285.51s/it]
+Fetching 10 files:  90%|█████████ | 9/10 [15:21<03:21, 201.02s/it]
+Fetching 10 files: 100%|██████████| 10/10 [15:26<00:00, 140.53s/it]
+Fetching 10 files: 100%|██████████| 10/10 [15:26<00:00, 92.69s/it] 
+DONE bge-reranker-base -> C:\Users\周艺侬\.cache\huggingface\hub\models--BAAI--bge-reranker-base\snapshots\2cfc18c9415c912f9d8155881c133215df768a70
+ALL OK

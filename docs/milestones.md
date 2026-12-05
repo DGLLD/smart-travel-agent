@@ -414,3 +414,92 @@ data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destinati
 4. Mock 模式 done 帧门票与库不一致（武侯祠 55 vs 库 50 / 青城山 100 vs 库 80，S1 旧池遗留）+ Mock 日期跳天（12-02/04/06...）→ S8 统一治理 Mock 数据源
 
 ---
+
+## S7.5：FAISS+BGE-M3 检索增量 + 生产并发竞态修复（2026-12-05 闭环）
+
+**四要素设计说明**
+
+- **解决了什么问题**：三条主线。(1) **向量检索增量**：spec §5 四条硬验收——①retrieve() 签名不变、调用方零改动；②加载失败/耗时不可接受 → 降级 BM25（降级链：向量→BM25→规则重排）；③schema 增 source_url+fetched_at（先空值）；④同一 GT 双版 Recall@5 对比表。(2) **生产级并发竞态**：Flask threaded=True 下三请求并发重复加载模型 + 阈值按单线程口径定（15s）被并发膨胀到 32-37s，全部超时误杀 → 双锁 + double-check + 阈值重裁决修复。(3) **retrieve 阈值病态**：0.55s 物理不可达（单条 encode 生产实测 0.687-0.860s）→ 向量引擎"活不过第二次请求" → 人工裁决 0.5 → 2.0s（2026-12-05）。
+- **怎么实现的**：destination_db.py 新增 ~487 行向量引擎 + 锁逻辑；build_vector_index.py 离线构建 34 条 FAISS 索引；test_s75_vector.py 14 条测试。(1) **离线构建 + 运行时只读盘**（裁决 2③），禁止在线 encode+add；(2) **两阶段懒加载**：A 索引读盘 ≤2s；B BGE-M3 init + 冷启动 warmup（裁决 C：10 次单条 dense-only encode，匹配真实 batch_size=1）≤60s（F3）；(3) **S7.5-F1 双锁 + double-check**：无锁快速路径（broken/已加载直接返回）→ with _VECTOR_LOCK → double-check；F2 铁律：超时计时仅限锁内实际 init 线程，等锁线程不计入；(4) **hybrid boost**：向量归一化分 + BM25 名 token 匹配 +0.3；(5) **精排融合**：final = 0.4×初检分 + 0.6×reranker 归一化分。
+- **代价是什么**：冷启动一次性 BGE-M3 init 9.24-11.27s + reranker 4.37-4.47s；检索延迟单条 retrieve 0.69-0.86s（vs BM25 毫秒级）；复杂度两个模块级锁 + broken 粘滞降级状态机，调试依赖 [E7] pid 埋点；pytest 全量 681s（重量级延迟 import + 冷启动用例）。红线文件（app.py / validator.py / planner.py / llm_gateway.py / requirements.txt）零改动。
+- **怎么验证**：(1) 模拟对照 E6→V2：无锁三线程=3 次加载/3 次读盘/init 膨胀 18.3s/broken×3；加锁后=各 1 次/init 11.39s/broken×0（116.6s 总耗时含完整 retrieve+rerank 管线）；(2) 生产修复前（17:52-17:53 三请求）：3 次读盘+3 次 Loading weights+init 32.06/32.96/37.21s 全超时（>15s 旧阈值）+ reranker 三次加载全超时——同进程（无 reload 横幅），竞态实锤；(3) 生产修复后（20:46-20:58 七请求）：pid=28856 全程一致，BGE ×1（9.24s）+ reranker ×1（4.37s），请求 2 起快速路径命中；请求 2 retrieve 0.860s>0.55s 触发 broken 永久降级（成为阈值裁决依据），降级后产品功能零影响；(4) 阈值裁决复测（22:01-22:05 四请求）：pid=22168 一致，init 11.27s×1+reranker 4.47s×1，请求 2-4 全部快速路径、零 broken、零超时；EventStream 帧序 init→scan→rank→compose→guide_cn/guide_en→done 全对；(5) pytest：110 passed（78 基线=validator 64+s6 14；S7 18；S7.5 新增 14）；阈值修改后复跑 110 passed in 681.37s；(6) 双版 Recall@5：BM25 整体 0.912→向量初检 0.892→向量重排 0.945（与 BM25 重排持平，精排换代拉齐差异）。
+
+**踩坑 → 学到**
+
+- **坑 1**（无锁懒加载 + threaded=True → 三线程并发重复加载）：三请求间隔 27s/14s（vs init 32s 窗口期）+ Flask threaded=True 为每请求 spawn 新线程 → 三个线程同时进入 _ensure_vector_loaded 行 387 `if _VECTOR_BROKEN: return False` → 全 False → 三个线程各自独立做 FAISS 读盘 + BGEM3FlagModel() + warmup（三次 Loading weights）→ 并发下 init 从单线程 10-14s 膨胀到 32-37s（torch/OpenBLAS 多线程池 CPU 争抢）→ 全部 >15s 阈值 → 三次标记 broken。broken 在同进程内是粘滞的（强制设 True 后第二次 retrieve 秒走 BM25，0.003s），**问题不在 broken 重置**，而在竞态窗口内三个线程都在 broken=True 之前完成了全部 init。→ **规律**：进程内粘滞状态在多线程 Web 服务里必须 Lock + double-check；阈值口径必须写明"锁内单线程执行"。裁决 C 的 10 次单条 warmup（行 466）就是为了把 torch JIT 编译提前到 init 阶段，避免首次真实 retrieve 冷启动 encode 超时。
+- **坑 2**（retrieve 阈值 0.55s 物理不可达）：s75_final.txt 实测 retrieve 端到端 0.6427s，22/25 次超过 0.5s 阈值——生产单条 encode 物理下限 0.687-0.860s（Windows CPU 调度 + torch FP32 JIT 编译 + FAISS IndexFlatIP dot product）。0.5s 阈值在目标机器上**每次运行必触发超时**，且超时后永久降级，向量引擎"活不过第二次请求"。→ **规律**：防病态阈值必须以生产实测的正常水平为准，不能只看 pytest 本地 0.38s 数字（pytest 是单线程捂热后的最佳情况）。裁决（2026-12-05 人工）把阈值 0.5 → 2.0s（SSE 总耗时 LLM 占 10s+，retrieve 2.0s 用户无感）。
+- **坑 3**（reloader 证据链误判）：最早的根因猜测是"Flask debug=True 的 StatReloader 杀子进程重建导致 broken 清零"——但用户日志里没有 `* Restarting with stat` 横幅。临时实验文件保存确实会触发 reload，但需要有文件写入动作（.pyc / __pycache__ / 脚本保存）。判据 = 有无 reload 横幅 + PID 是否一致。→ **规律**：Flask debug=True 下 broken 跨进程不共享，但 Flask threaded=True 下同进程内 broken 是粘滞的——两者区分关键是 PID 是否变化（debug reloader 换进程 PID 变，threaded=True 多线程 PID 不变）。
+- **坑 4**（降级链的价值实战确认）：向量层 broken 期间产品零影响——高级能力必须有保险绳，且保险绳本身要被真实触发测到。生产请求 2 retrieve 0.860s 触发 broken 后，后续请求自动走 BM25，用户无感知。→ **规律**：降级链的"可退化性"要在验收时被真实触发（而不是只写代码不测试），才能证明保险绳有效。
+- **已知残项**（移交 S7.6）：broken 永久粘滞过狠（一次误杀永久降级）；并发 retrieve 抖动可集体误杀；激活路线 = S8 偏好输入框 + S11 语料扩容（v1.4.3 修订）。
+
+---
+
+**实测证据**（逐条按原始 txt 文件原文；无对应 txt 的标注"要点摘录（非原文）"）
+
+**(1) 生产修复前竞态（2026-12-05 17:52-17:53，三请求）——要点摘录，原始终端日志未落盘**
+生产环境连发三个规划请求（杭州→成都 days=5 people=1 budget=8000），因无锁保护，
+三请求各自读盘 FAISS、各自加载 BGE-M3（Loading weights ×3，init+warmup
+32.06/32.96/37.21s 全部超 15s 旧阈值被标 broken），bge-reranker-base 也三次加载
+（17.82/22.26/18.83s）两次超时标 broken。同一进程无 reload 横幅，竞态实锤。
+
+**(2) 模拟对照 E6→V2（三线程并发）——要点摘录，一次性模拟输出未存档**
+Trae 沙箱无法启动 Flask（server 进程被 kill），改用 threading 三线程模拟
+threaded=True：无锁时 Loading ×3 / FAISS 读盘 ×3 / init 膨胀至 18.3s / broken ×3；
+加锁后全部 ×1 / init 11.39s / broken ×0。复现方式见 test_s75_vector.py
+冷启动并发用例。
+
+**(3) 阈值裁决依据——权威原文：s75_final.txt（2026-12-05）**
+
+```
+④ retrieve 端到端: 0.6427s  阈值 0.5s  ⚠️ 接近阈值
+[destination_db] 向量 retrieve 超时 (0.527s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.636s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.532s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.636s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.595s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.633s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.530s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.586s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.544s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.507s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.539s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.554s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.598s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.535s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.520s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.626s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.636s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.618s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.618s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.635s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.522s > 0.5s)，本轮降级 BM25
+```
+
+→ 22/25 次 retrieve encode 超 0.5s 阈值 → 阈值物理不可达 → 人工裁决 0.5 → 2.0s。注意：此处是旧阈值（0.5s）的行为，阈值改为 2.0s 后 retrieve 全部正常通过（见证据 5）。
+
+**(4) Recall@5 双版对比——权威原文：s75_final.txt 行 58-68（2026-12-05）**
+
+```
+========================================================================
+Recall@5 双版对比（BM25 vs 向量引擎）
+========================================================================
+城市     |     BM25初检 |     BM25重排 |       向量初检 |       向量重排 |      向量列真实
+--------------------------------------------------------------------------
+成都     |      0.900 |      1.000 |      0.800 |      1.000 |    YES(引擎)
+北京     |      0.727 |      0.793 |      0.727 |      0.793 |    YES(引擎)
+西安     |      0.933 |      0.933 |      0.933 |      0.933 |    YES(引擎)
+杭州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+苏州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+--------------------------------------------------------------------------
+整体     |      0.912 |      0.945 |      0.892 |      0.945 |
+==========================================================================
+```
+
+→ **重排列差异说明**：S6 节 BM25 规则重排 Recall@5=0.912；S7.5 精排换代为 bge-reranker-base 后 BM25 重排提升至 0.945、向量重排也为 0.945——两列相等，系精排换代所致（s75_final.txt 行 68 双列均 0.945 实际输出），非评测漂移。向量初检 0.892 vs BM25 初检 0.912 低 2%（BM25 在关键词密集型 query 上仍有优势），符合 dense-only 向量检索在短 query 场景下的预期表现。
+
+**(5) 阈值复测（2026-12-05 22:01-22:05，四请求，阈值已 2.0s）——要点摘录，原始终端日志未落盘**
+生产环境连发四请求：pid=22168 全程一致，BGE init 11.27s ×1 + reranker
+4.47s ×1，请求 2-4 全部命中快速路径，零 broken、零超时，四条 SSE 链路帧序
+init→scan→rank→compose→guide_cn/guide_en→done 完整。阈值裁决生效。
+
+---

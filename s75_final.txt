@@ -1,0 +1,73 @@
+﻿python : [destination_db] FAISS 索引读盘完成: 34 条 dim=1024 耗时=0.0046s
+所在位置 行:15 字符: 1784
++ ... BLAS_NUM_THREADS=1; python _s75_final.py > s75_final.txt 2>&1; echo " ...
++                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([destination_db...1024 耗时=0.0046s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+========================================================================
+S7.5 最终 timing + Recall@5 双版对比
+========================================================================
+
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 391/391 [00:00<00:00, 27165.36it/s]
+[destination_db] BGE-M3 初始化成功 dim=1024 耗时=5.38s
+
+① 索引读盘（纯）: 0.0035s  阈值 2.0s ✅
+② BGE-M3 init:    5.39s    阈值 15.0s ✅
+
+Loading weights:   0%|          | 0/201 [00:00<?, ?it/s]
+Loading weights:  11%|█▏        | 23/201 [00:00<00:00, 178.86it/s]
+Loading weights:  23%|██▎       | 46/201 [00:00<00:00, 201.10it/s]
+Loading weights:  37%|███▋      | 75/201 [00:00<00:00, 228.72it/s]
+Loading weights:  52%|█████▏    | 104/201 [00:00<00:00, 242.45it/s]
+Loading weights:  64%|██████▍   | 129/201 [00:00<00:00, 241.78it/s]
+Loading weights: 100%|██████████| 201/201 [00:00<00:00, 353.43it/s]
+[destination_db] bge-reranker-base 加载成功 耗时=5.22s
+[destination_db] 向量 retrieve 超时 (0.527s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.636s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.532s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.636s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.595s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.633s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.530s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.586s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.544s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.507s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.539s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.554s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.598s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.535s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.520s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.626s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.636s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.618s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.618s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.635s > 0.5s)，本轮降级 BM25
+[destination_db] 向量 retrieve 超时 (0.522s > 0.5s)，本轮降级 BM25
+③ bge-reranker init: 5.223s  阈值 15.0s ✅
+④ retrieve 端到端: 0.6427s  阈值 0.5s  ⚠️ 接近阈值
+   source=init  top=成都大熊猫繁育研究基地  len=8
+⑤ rerank 生产规模 top-5: 5.0770s  (无硬阈值)
+   candidates_in=7  reranked=5
+
+--- 裁决 4 断言 ---
+destination_db._VECTOR_BROKEN is False → PASS ✅
+
+========================================================================
+Recall@5 双版对比（BM25 vs 向量引擎）
+========================================================================
+城市     |     BM25初检 |     BM25重排 |       向量初检 |       向量重排 |      向量列真实
+--------------------------------------------------------------------------
+成都     |      0.900 |      1.000 |      0.800 |      1.000 |    YES(引擎)
+北京     |      0.727 |      0.793 |      0.727 |      0.793 |    YES(引擎)
+西安     |      0.933 |      0.933 |      0.933 |      0.933 |    YES(引擎)
+杭州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+苏州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+--------------------------------------------------------------------------
+整体     |      0.912 |      0.945 |      0.892 |      0.945 |           
+==========================================================================
+
+✅ 向量引擎真实在役 (FAISS 0.0035s + BGE-M3 5.39s + reranker 5.06s)
+   dense-only query encode ≈ 0.49s（retrieve 端到端略紧张）
+==========================================================================

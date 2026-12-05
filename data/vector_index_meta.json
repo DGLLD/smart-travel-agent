@@ -1,0 +1,31 @@
+{
+  "offsets": [
+    {
+      "city_key": "北京",
+      "start": 0,
+      "count": 7
+    },
+    {
+      "city_key": "成都",
+      "start": 7,
+      "count": 8
+    },
+    {
+      "city_key": "杭州",
+      "start": 15,
+      "count": 6
+    },
+    {
+      "city_key": "苏州",
+      "start": 21,
+      "count": 6
+    },
+    {
+      "city_key": "西安",
+      "start": 27,
+      "count": 7
+    }
+  ],
+  "dim": 1024,
+  "total": 34
+}

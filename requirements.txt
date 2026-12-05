@@ -1,0 +1,7 @@
+# 舟游 S7.5 新增依赖声明
+# 存量依赖（Flask/pytest 等）由 S10 Docker 阶段统一 pip freeze 补全，
+# 本文件当前不完整，勿直接用于全新环境部署。
+# torch CPU 版不在 PyPI 普通源，须单独执行：
+#   pip install torch==2.11.0+cpu --index-url https://download.pytorch.org/whl/cpu
+faiss-cpu==1.16.0
+FlagEmbedding==1.4.2

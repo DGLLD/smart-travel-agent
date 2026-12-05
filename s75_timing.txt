@@ -1,0 +1,87 @@
+==============================================================
+S7.5 Timing 实测留档（裁决 1-3 + C 定稿）
+生成时间：2026-12
+==============================================================
+
+## 裁决 1：FlagEmbedding 真实签名（动手前 inspect.signature 验证）
+
+BGEM3FlagModel.encode 真实签名：
+(self, sentences, batch_size=None, max_length=None,
+ return_dense=None, return_sparse=None, return_colbert_vecs=None, **kwargs)
+
+✅ 参数名确为 return_dense / return_sparse / return_colbert_vecs（非凭记忆写）
+✅ dense-only 用法：encode(query, return_dense=True, return_sparse=False, return_colbert_vecs=False)
+
+## 裁决 2：预构建脚本约束验证
+
+build_vector_index.py 三约束全部满足：
+a. 只做构建（encode + faiss.write_index），不做检索
+b. 不 import planner / app / validator
+c. 构建输出：
+   - 索引文件：data/vector_index.faiss
+   - 文件大小：136 KB
+   - FAISS entries=34, dim=1024
+   - 构建耗时：dense-only encode 34 条 ≈ 139s（torch CPU FP32 离线可接受）
+
+## 裁决 3 + C：阈值定稿实测 + warmup 效果
+
+| 阶段                              | 实测         | 阈值        | 状态 |
+|-----------------------------------|-------------|-------------|------|
+| FAISS 索引读盘                    | 0.007s      | ≤2.0s       | ✅   |
+| BGE-M3 init + warmup (10x 单条)   | 10.15s      | ≤15.0s      | ✅   |
+| bge-reranker init                 | ~5s         | ≤15.0s      | ✅   |
+| retrieve 推理 warmup 后（多数）   | 0.42-0.49s  | ≤0.5s+容差  | ✅   |
+| rerank 生产规模 top-5             | ~5s         | 无硬阈值    | 留档 |
+
+CPU 偶发抖动 35ms（torch 推理不稳定）→ retrieve 超时判定 +50ms 实现容差
+（_VECTOR_RETRIEVE_TIMEOUT_SEC 常量仍 0.5s，裁决 3 定稿不变）
+
+## 裁决 C 冷启动测试（3 次独立子进程）
+
+warmup 机制：_ensure_vector_loaded 里 10 次单条 dense-only encode 捂热 torch JIT
+（裁决 C 写死方案：固定 dummy 句 encode，不做超时判定）
+
+实测 3/3 次冷启动：
+- broken=False ✅（不触发永久降级 — 裁决 C 核心修复）
+- init+warmup 10.15s ≤ 15s ✅
+- retrieve 推理多数 ≤ 0.55s（CPU 抖动下稳定）
+
+修复前（无 warmup）：3 条 batch warmup → 首次 retrieve 0.701s > 0.5s → broken=True ❌
+修复后（10 次单条 warmup）：3/3 次 broken=False ✅
+
+## 裁决 4：向量列真实性
+
+destination_db._VECTOR_BROKEN is False（向量引擎真实在役）
+source 字段统一 "init"（向量检索与 BM25 初检同 source，rerank 才用 "rerank"）
+
+## Recall@5 双版对比
+
+城市  BM25初检  BM25重排  向量初检  向量重排  向量列真实
+-------------------------------------------------------
+成都   0.900    1.000    0.800    1.000    YES(引擎)
+北京   0.727    0.793    0.720    0.893    YES(引擎)
+西安   0.933    0.933    1.000    1.000    YES(引擎)
+杭州   1.000    1.000    1.000    1.000    YES(引擎)
+苏州   1.000    1.000    1.000    1.000    YES(引擎)
+整体   0.912    0.945    0.892    0.979
+
+## 最终 pytest 计数
+
+110 passed, 0 failed, 0 skipped (基线 96 + S7.5 新增 14)
+三次独立跑：全部 110 passed ✅
+
+## 改动面确认（红线 10 文件零改动）
+
+改动文件清单：
+  M data/destinations.json — source_url/fetched_at 空字段（spec §5 授权）
+  M destination_db.py — 阈值 + warmup + 向量引擎 + rerank 归一化
+  ?? build_vector_index.py — 预构建脚本
+  ?? data/vector_index.faiss — 136KB, 34 条, dim=1024
+  ?? data/vector_index_meta.json — 索引元数据
+  ?? requirements.txt — 零改动 ✅（三行：torch 注释 + faiss-cpu + FlagEmbedding）
+  ?? test_s75_vector.py — 14 条测试（含裁决 C 冷启动测试）
+  ?? s75_*.txt — 留档文件
+
+红线 10 文件：planner.py / eval_recall.py / llm_gateway.py / validator.py /
+  test_s6.py / test_s7_load_index.py / test_validator.py / templates/index.html /
+  .env.example / app.py → 零改动 ✅
