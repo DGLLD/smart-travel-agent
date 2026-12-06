@@ -57,6 +57,12 @@ LLM_MODEL_STRONG = os.environ.get("LLM_MODEL_STRONG", "mock-strong")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 
+# S8.5：FAST 档独立 DashScope 端点 + Key
+# 优先级：FAST 专用键存在则用；否则回退到全局 LLM_BASE_URL / LLM_API_KEY
+# STRONG 档维持全局 LLM_BASE_URL / LLM_API_KEY（逐字不动 deepseek-reasoner 端点）
+LLM_BASE_URL_FAST = os.environ.get("LLM_BASE_URL_FAST", "")
+LLM_API_KEY_FAST = os.environ.get("LLM_API_KEY_FAST", "")
+
 # HTTP 超时（秒）
 _HTTP_TIMEOUT = 30
 
@@ -189,18 +195,42 @@ class _BaseRealClient(_BaseClient):
     重试循环和结构校验逻辑。
     """
 
-    def _http_post(self, model, messages, *, include_response_format=True) -> str:
+    def _http_post(self, model, messages, *, include_response_format=True,
+                   tier: str = "fast") -> str:
         """标准库 urllib POST 到 LLM 端点，返回原始文本。
 
         include_response_format=False 时不发送 response_format 字段（导览撰稿等
         自然语言场景：不强约束 JSON，LLM 按 prompt 里的 JSON 指令输出即可）。
+
+        tier 参数（S8.5 新增）：按档选 base_url + api_key。
+          - FAST：优先读 LLM_BASE_URL_FAST / LLM_API_KEY_FAST，缺失时回退全局键
+          - STRONG：读全局 LLM_BASE_URL / LLM_API_KEY（逐字不动）
         """
-        if not LLM_API_KEY or not LLM_BASE_URL:
+        # S8.5：按 tier 选 base_url + api_key（FAST 档可独立 DashScope 端点）
+        if tier == "fast":
+            base_url = LLM_BASE_URL_FAST or LLM_BASE_URL
+            api_key = LLM_API_KEY_FAST or LLM_API_KEY
+        else:
+            base_url = LLM_BASE_URL
+            api_key = LLM_API_KEY
+
+        if not api_key or not base_url:
             raise RuntimeError(
-                "LLM_API_KEY 或 LLM_BASE_URL 未配置 "
-                f"(API_KEY={'已配' if LLM_API_KEY else '未配'}, "
-                f"BASE_URL={LLM_BASE_URL or '未配'})"
+                f"[{tier}] LLM API Key 或 Base URL 未配置 "
+                f"(API_KEY={'已配' if api_key else '未配'}, "
+                f"BASE_URL={base_url or '未配'})"
             )
+
+        # S8.5：路径拼接智能兼容（用户增强 2：后缀匹配 /v1）
+        # 兼容三类 base_url：
+        #   - DeepSeek 旧配置（无 /v1）→ 自动追加 /v1
+        #   - DeepSeek 新配（带 /v1）  → 只追加 /chat/completions
+        #   - DashScope 兼容端点（自带 /compatible-mode/v1）→ 只追加 /chat/completions
+        base = base_url.rstrip("/")
+        if base.endswith("/v1"):
+            url = base + "/chat/completions"
+        else:
+            url = base + "/v1/chat/completions"
 
         payload_dict = {
             "model": model,
@@ -210,13 +240,12 @@ class _BaseRealClient(_BaseClient):
         if include_response_format:
             payload_dict["response_format"] = {"type": "json_object"}
 
-        url = LLM_BASE_URL.rstrip("/") + "/v1/chat/completions"
         payload = json.dumps(payload_dict).encode("utf-8")
 
         req = urllib.request.Request(
             url, data=payload, method="POST",
             headers={
-                "Authorization": f"Bearer {LLM_API_KEY}",
+                "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
             },
         )
@@ -351,7 +380,7 @@ class RealClient(_BaseRealClient):
         last_error = None
         for attempt in range(2):
             try:
-                raw_text = self._http_post(model, messages)
+                raw_text = self._http_post(model, messages, tier=tier)
             except _NON_RETRYABLE_ERRORS as e:
                 # 不可重试的代码错误：直接 raise，不继续循环（经验 2343764 类型）
                 raise RuntimeError(
@@ -530,7 +559,7 @@ class _RealGuideClient(_BaseRealClient):
         last_error = None
         for attempt in range(2):
             try:
-                raw_text = self._http_post(model, messages, include_response_format=False)
+                raw_text = self._http_post(model, messages, include_response_format=False, tier=tier)
             except _NON_RETRYABLE_ERRORS as e:
                 # 不可重试的代码错误：直接 raise，不继续循环
                 raise RuntimeError(

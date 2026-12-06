@@ -638,3 +638,21 @@ D-7 TTS 失败 503（monkeypatch 抛 RuntimeError）
 D-8 TTS text/lang 校验（空/纯空白 → 400；超长 5001 → 400；非法 lang → 400；已对齐 v1.4.5 §X.1 ≤ 5000 约束）
 
 ---
+
+## S8.5（D8.5）：FAST 档千问接入（DashScope 兼容端点）
+
+**四要素设计说明**
+
+- **解决了什么问题**：舟游 FAST 档（导览撰稿）从 deepseek-chat 切换到阿里云千问 qwen4-35b-a3b，利用账号 1M Token 免费额度（剩余 88 天）降低成本；STRONG 档（行程生成，deepseek-reasoner）维持逐字不动，符合 spec §4 v1.4.6 预留条款
+- **怎么实现的**：llm_gateway.py 4 处最小改动——① 配置块新增 `LLM_BASE_URL_FAST` / `LLM_API_KEY_FAST`（FAST 档 DashScope 专用端点 + Key，优先级链：专用键 → 全局键）；② `_http_post()` 新增 `tier="fast"` 参数，按档选 base_url + api_key（FAST 走 DashScope，STRONG 走全局 DeepSeek）；③ 路径拼接从硬编码 `+ "/v1/chat/completions"` 改为智能兼容（`endswith("/v1")` 后缀匹配——DeepSeek 旧配无 /v1 自动追加，DashScope 自带 /compatible-mode/v1 只追加 /chat/completions）；④ `RealClient` + `_RealGuideClient` 两处 `_http_post` 调用加 `tier=tier` 透传。`.env.example` 新增 3 键（等号后留空，无占位符）。零新增 pip 依赖
+- **代价是什么**：双档 base_url + api_key 分开读取增加少量配置复杂度，但平铺键不引入层级（范围红线合规）；`_http_post` 内部按 tier 选键逻辑增加约 10 行，但集中在一处覆盖两端点；路径拼接智能判断增加 2 行 `endswith("/v1")` 检测，向后兼容旧配置（无 FAST 专用键时自动回退全局 base_url + api_key）
+- **怎么验证**：(1) Part A 路径拼接回归 4 场景全部 PASS（DeepSeek 旧配无 /v1 / DeepSeek 新配带 /v1 / DashScope 自带 /compatible-mode/v1 / 尾斜杠处理），旧配置零破坏；(2) Part B deepseek-chat vs qwen4-35b-a3b 同 prompt JSON 输出行为一致（两端点纯 JSON 直接 parse 成功，无 markdown 围栏，无解释性前后缀），RealClient._parse_json_text 无需修改；(3) SSE 冒烟 7 帧完整（init→scan→rank→compose→guide_cn→guide_en→done），逐帧对照 spec §3.1 铁律全部通过（guide 在 compose 之后 done 之前，done.msg 为完整行程 JSON 不含导览词字段）；(4) pytest 全量 123 passed 不破；(5) git status 确认 .env 未暂存、STRONG 档配置逐字未动
+- **证据入库清单**：s85_sse.txt（SSE 冒烟帧序原文）+ s85_pytest_full.txt（pytest 全量输出，123 passed 唯一基线证据）+ docs/milestones.md（本节）；前置脚本一次性运行（不入库），结论留痕：Part A 4/4 PASS、Part B 两端点 JSON 行为一致
+
+**踩坑 → 学到**
+
+- **坑 1**：选型依据来自过时攻略（"qwen-turbo 免费额度 100 万"），实际该模型已于 2026-09-21 在百炼官方下线（公告：调用自动路由至 qwen3.8-flash），且 2026-10-29 官方下架了该批旧模型的免费额度——前置脚本首次实测即 429 limit_requests，把过时选型拦在写代码之前（声称 ≠ 验证再次实锤）。→ **规律：选型第一步查两处——官方"模型下线公告"+ 本账号"免费额度清单"（控制台实时页为准），不要凭文档默认值或攻略拍板。FAST 档最终选定账号有 1M 免费额度的 qwen4-35b-a3b（剩余 88 天，人工裁决）**
+- **坑 2**：路径拼接硬编码追加 `/v1/chat/completions` 与 DashScope 端点自带 `/compatible-mode/v1` 不兼容——直接套用会拼出 `/v1/v1/chat/completions` 错误路径。→ **规律：跨厂商 OpenAI 兼容端点 base_url 自带的版本路径不统一（有的带 /v1，有的不带），不能硬编码追加 /v1。用后缀匹配 `endswith("/v1")` 判定是最小侵入的兼容方式，兼容三类 base_url：无版本路径（自动追加）/带 /v1（只追加 /chat/completions）/带更长前缀如 compatible-mode/v1（只追加 /chat/completions）**
+- **坑 3**：.env.example 写 `LLM_API_KEY_FAST=sk-占位符` 违反"真实 Key 禁止入库"红线——派活原文明确要求"等号后留空"，经验 2298813 也强调 Key 禁止任何示例真值。→ **规律：.env.example 的 API Key 键必须等号后留空，注释里只写填值指引，禁止写疑似占位符或历史值**
+
+---
