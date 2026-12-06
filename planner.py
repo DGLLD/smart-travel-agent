@@ -18,6 +18,7 @@
 """
 from __future__ import annotations
 
+import datetime
 import json
 import operator
 from typing import Any, Annotated, Optional, TypedDict
@@ -128,6 +129,32 @@ def _itinerary_to_daily_plans(itinerary: dict) -> list[DailyPlan]:
 
 
 # ============================================================
+# S8：行程日期归一化（方案①，planner 层单点收敛）
+# ============================================================
+def _normalize_dates(itinerary: dict, start_date: datetime.date) -> dict:
+    """覆写 itinerary.days[*].date 为以 start_date 起算的连续日期。
+
+    S8 v1.4.4 铁律（§6 S8 验收④ / §X 语义约束 1）：行程日期以请求当日为起点排
+    days 天——Mock 链路 MockClient._build_itinerary 硬编码日期（L136 跳天偶数序列
+    2026-12-02/04/06/08/10）和真实 LLM 链路自由生成日期（S5 2025-04-10、S7.6 2025-06-01）
+    都在 planner 层这里统一收敛成 [start_date, start_date+1, ..., start_date+days-1]。
+
+    为什么在 planner 层而非 LLM prompt / MockClient：
+      1. 单一可信归一化层——双链路同一个地方收敛，避免双路改漏
+      2. node_guide 是所有链路（成功链 + 回退链 + 降级链）的必经终态入口
+      3. 不碰 prompt / 不碰 Mock 客户端，S2/S5/S7 降级链零侵入
+
+    修 3：monkeypatch 打点必须在 planner 模块命名空间（引用处打点），
+          不是全局改 datetime。测试里 monkeypatch.setattr("planner.datetime.date", ...)。
+    """
+    days_list = itinerary.get("days", [])
+    for i, dp in enumerate(days_list):
+        new_date = (start_date + datetime.timedelta(days=i)).isoformat()
+        dp["date"] = new_date
+    return itinerary
+
+
+# ============================================================
 # 节点（纯函数：输入 State → 返回 update dict）
 # ============================================================
 def node_init(state: State) -> dict:
@@ -228,11 +255,16 @@ def node_scan(state: State) -> dict:
     """
     params = state.get("params", {})
     try:
-        # ====== S7 scan 接库：真实景点池 ======
-        query = (
-            f"{params['origin']}→{params['destination']} "
-            f"{params['days']}天 {params['people']}人"
-        )
+        # ====== S7 scan 接库：真实景点池 + S8 preference 拼 query ======
+        query_parts = [
+            f"{params['origin']}→{params['destination']}",
+            f"{params['days']}天",
+            f"{params['people']}人",
+        ]
+        pref = params.get("preference", "").strip()
+        if pref:
+            query_parts.append(f"偏好：{pref}")
+        query = " ".join(query_parts)
         spot_pool_text = _build_spot_pool_text(params["destination"], query)
 
         itinerary = llm_gateway.call(
@@ -384,6 +416,10 @@ def node_guide(state: State) -> dict:
     # 修订 1 可选加固：对 itinerary=None 加防御（正常链路不会发生）
     if itinerary is None:
         itinerary = {"destination": params.get("destination", ""), "days": []}
+
+    # === S8 任务 ②：行程日期归一化（方案①，planner 层单点收敛）===
+    # 在 estimated 注入之前统一覆写——让 done 帧日期天然是请求当日起算
+    _normalize_dates(itinerary, datetime.date.today())
 
     # === S7.6 任务 ①：estimated 唯一来源（validator.check_budget §3.3 口径累加值）===
     # spec §3.3 末行：done 帧 estimated 必须等于校验引擎累加值，LLM 自算值不作为依据

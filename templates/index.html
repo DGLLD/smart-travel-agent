@@ -2,312 +2,791 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>舟游 · 智慧旅行规划</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>舟游 · 智慧旅行规划系统</title>
+<!--
+  ═══════════════════════════════════════════════════════════════
+  S8 前端（v1.4.4）
+  ─ 视觉灵感来自旧项目 Smart-Travel-Recommendations（DGLLD）
+    但本文件 CSS/DOM 按人工交付的《S8 前端静态视觉稿.html》移植；
+    业务 JS 全部按 spec v1.4.4 §3.1 / §X / §X.1 契约自写，
+    禁止搬任何外部 JS（旧项目前端硬编码 API Key 是 §5 反面做法）。
+  ─ 设计 token 为唯一视觉依据（见 :root 变量）
+  ─ 单页一套皮肤盖住整页，无第二个 html 页面（§6 S8 ⑥）
+  ═══════════════════════════════════════════════════════════════
+-->
 <style>
-  :root {
-    --bg: #0f1419; --card: #1a2129; --ink: #e6e1d6;
-    --accent: #c9a96e; --dim: #6b7280; --err: #d96b6b;
-    --warn: #c9a96e; --bar-bg: #2a333d; --bar-fill: linear-gradient(90deg, #c9a96e, #8a6f3f);
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
-    background: var(--bg); color: var(--ink); min-height: 100vh;
-    background-image: radial-gradient(ellipse at top, #1c2530 0%, #0f1419 60%);
-  }
-  header { text-align: center; padding: 48px 16px 24px; }
-  header h1 { margin: 0; font-size: 2.2rem; letter-spacing: 0.3em; color: var(--accent); }
-  header p  { margin: 8px 0 0; color: var(--dim); font-size: 0.9rem; }
-  main { max-width: 720px; margin: 0 auto; padding: 0 16px 80px; }
+/* ================= 设计 token（唯一依据，§6 S8 ⑥） ================= */
+:root {
+    --ink-dark: #1e293b;      /* 墨色 */
+    --ink-light: #475569;     /* 淡墨 */
+    --cinnabar: #c0392b;      /* 朱砂红（强调色） */
+    --paper: #f8fafc;         /* 宣纸白 */
+    --glass-bg: rgba(255, 255, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.2);
+    --glass-solid: rgba(255, 255, 255, 0.92); /* 结果卡高不透明度保证长文可读 */
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    --transition-smooth: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
 
-  /* 表单 */
-  form.card { background: var(--card); border-radius: 8px; padding: 24px; border: 1px solid #2d3640; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .field label { display: block; font-size: 0.78rem; color: var(--dim); margin-bottom: 4px; }
-  .field input {
-    width: 100%; padding: 10px 12px; border-radius: 4px;
-    border: 1px solid #3a4552; background: #0f1419; color: var(--ink);
-    font-family: inherit; font-size: 0.95rem;
-  }
-  .field input:focus { outline: none; border-color: var(--accent); }
-  button#go {
-    width: 100%; margin-top: 18px; padding: 12px; font-size: 1rem;
-    background: var(--accent); color: #1a2129; border: none; border-radius: 4px;
-    cursor: pointer; font-weight: 700; letter-spacing: 0.15em;
-    transition: filter .15s;
-  }
-  button#go:hover { filter: brightness(1.08); }
-  button#go:disabled { opacity: 0.5; cursor: not-allowed; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
-  /* 进度条 */
-  .progress-wrap { margin-top: 24px; display: none; }
-  .progress-wrap.visible { display: block; }
-  .progress-bar { height: 8px; background: var(--bar-bg); border-radius: 4px; overflow: hidden; }
-  .progress-fill {
-    height: 100%; width: 0%; background: var(--bar-fill);
-    transition: width .35s ease;
-  }
-  .progress-text { margin-top: 6px; font-size: 0.85rem; color: var(--dim); }
+body {
+    font-family: var(--font-serif);
+    color: var(--ink-dark);
+    min-height: 100vh;
+    background-color: #0f172a;
+    overflow-x: hidden;
+}
 
-  /* 打字机区 */
-  .typer {
-    margin-top: 20px; padding: 16px; min-height: 48px;
-    background: var(--card); border-radius: 6px; border: 1px solid #2d3640;
-    font-size: 0.92rem; line-height: 1.7; white-space: pre-wrap; display: none;
-  }
-  .typer.visible { display: block; }
+/* ================= 水墨山水背景层（纯 CSS，无图片） ================= */
+.scene {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    z-index: -2;
+    background: linear-gradient(180deg, #8ba8c4 0%, #c9d8e8 40%, #e8f0f6 100%);
+    overflow: hidden;
+}
+.mountain { position: absolute; bottom: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+.mountain-1 { width: 80vw; height: 50vh; left: -10vw; background: #2c3e50; opacity: 0.4; filter: blur(30px); }
+.mountain-2 { width: 60vw; height: 40vh; right: -5vw; background: #34495e; opacity: 0.5; filter: blur(25px); }
+.mountain-3 { width: 50vw; height: 30vh; left: 30vw; background: #1a252f; opacity: 0.3; filter: blur(15px); }
+.birds { position: absolute; top: 15%; right: 20%; width: 100px; height: 50px; opacity: 0.4; }
+.overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at center, transparent 0%, rgba(15, 23, 42, 0.45) 100%);
+    z-index: -1;
+}
 
-  /* 结果卡 */
-  .result-card {
-    margin-top: 20px; padding: 24px; background: var(--card);
-    border-radius: 8px; border: 1px solid var(--accent); display: none;
-  }
-  .result-card.visible { display: block; }
-  .result-card h2 { margin: 0 0 12px; color: var(--accent); font-size: 1.1rem; letter-spacing: 0.2em; }
-  .day-block { border-left: 2px solid var(--accent); padding: 8px 0 8px 16px; margin: 10px 0; }
-  .day-block h3 { margin: 0 0 6px; font-size: 0.95rem; }
-  .spot-list { margin: 0; padding-left: 18px; font-size: 0.88rem; color: #c9c3b7; }
-  .spot-list li { margin: 3px 0; }
-  .summary { font-size: 0.85rem; color: var(--dim); margin-top: 12px; }
+/* ================= 页面容器 ================= */
+.page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+    animation: fadeUp 1.0s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes fadeUp {
+    0% { opacity: 0; transform: translateY(30px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
 
-  /* 错误（技术故障） */
-  .err-box {
-    margin-top: 16px; padding: 12px 16px; background: #2a1a1a;
-    border: 1px solid var(--err); border-radius: 4px; color: var(--err);
-    display: none; font-size: 0.88rem;
-  }
-  .err-box.visible { display: block; }
+/* ================= 页头（品牌区，v1.4.4 UI 重设计） ================= */
+.logo { text-align: center; margin-bottom: 40px; }
+.logo .brand {
+    font-size: clamp(4rem, 9vw, 6rem);
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    margin-right: -0.3em;          /* 抵消末字间距，保证视觉居中 */
+    color: #fff;
+    text-shadow: 2px 4px 15px rgba(0, 0, 0, 0.3);
+    line-height: 1.1;
+}
+.logo .brand-rule {
+    width: 56px; height: 3px;
+    background: var(--cinnabar);   /* 与开始规划按钮同色 */
+    margin: 18px auto 14px;
+    border-radius: 2px;
+}
+.logo .brand-sub {
+    font-size: 1rem;
+    letter-spacing: 0.55em;
+    margin-right: -0.55em;
+    color: rgba(255, 255, 255, 0.78);
+}
 
-  /* 无解（业务分支，不是技术故障） */
-  .no-solution-box {
-    margin-top: 16px; padding: 16px 20px; background: #1f1d15;
-    border: 1px solid var(--warn); border-radius: 4px; color: #c9a96e;
-    display: none; font-size: 0.88rem;
-  }
-  .no-solution-box.visible { display: block; }
-  .no-solution-box h3 { margin: 0 0 8px; font-size: 0.95rem; letter-spacing: 0.1em; color: var(--warn); }
+/* ================= 通用毛玻璃卡片 ================= */
+.card {
+    background: var(--glass-solid);
+    color: var(--ink-dark);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 24px 26px;            /* 缺陷 B-3：padding 微调更紧凑 */
+    margin-bottom: 28px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+    display: none;       /* 默认隐藏，JS 控制显隐 */
+}
+.card.visible { display: block; }
+.card-title {
+    font-size: 1.15rem; font-weight: 700; letter-spacing: 0.15em;
+    color: var(--ink-dark); margin-bottom: 20px;
+    padding-left: 12px; border-left: 4px solid var(--cinnabar);
+}
 
-  /* 追问卡片（ask/clarify） */
-  .ask-card {
-    margin-top: 16px; padding: 16px 20px; background: #1d1f2a;
-    border: 1px solid #3a4552; border-radius: 4px; color: var(--ink);
-    display: none; font-size: 0.88rem;
-  }
-  .ask-card.visible { display: block; }
-  .ask-card h3 { margin: 0 0 8px; font-size: 0.95rem; letter-spacing: 0.1em; color: #8ab4f8; }
-  .ask-card button {
-    margin-top: 10px; padding: 6px 14px; font-size: 0.82rem;
-    background: #3a4552; color: var(--ink); border: none; border-radius: 3px;
+/* ================= 表单区 ================= */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }  /* 缺陷 B-3：gap 微调 */
+.form-item { display: flex; flex-direction: column; gap: 6px; }
+.form-item label { font-size: 0.92rem; color: var(--ink-light); letter-spacing: 0.1em; }
+.form-item label .req { color: var(--cinnabar); }
+.form-item input {
+    font-family: var(--font-serif); font-size: 1rem;
+    padding: 11px 14px; color: var(--ink-dark);
+    border: 1px solid #cbd5e1; border-radius: 8px;
+    background: #fff; outline: none; transition: var(--transition-smooth);
+}
+.form-item input:focus { border-color: var(--cinnabar); box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.12); }
+.form-item .hint { font-size: 0.8rem; color: #94a3b8; }
+.form-item.span2 { grid-column: span 2; }
+
+.submit-btn {
+    display: block; width: 100%; margin-top: 22px;
+    padding: 15px 0; border: none; border-radius: 50px; cursor: pointer;
+    background: var(--cinnabar); color: #fff;
+    font-family: var(--font-serif); font-size: 1.1rem; letter-spacing: 0.3em;
+    transition: var(--transition-smooth);
+}
+.submit-btn:hover { transform: translateY(-3px); box-shadow: 0 10px 25px rgba(192, 57, 43, 0.4); }
+.submit-btn:disabled { background: #9aa6b2; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* ================= 进度区 ================= */
+.progress-track {
+    height: 10px; border-radius: 5px; background: rgba(15, 23, 42, 0.1);
+    overflow: hidden; margin-bottom: 12px;
+}
+.progress-fill {
+    height: 100%; width: 0%; border-radius: 5px;
+    background: linear-gradient(90deg, var(--cinnabar), #e74c3c);
+    transition: width 0.6s ease;
+}
+.progress-status {
+    font-size: 0.95rem; color: var(--ink-light); letter-spacing: 0.05em;
+    /* 遗留①修复：整行替换（textContent = msg），禁止 append 叠加 */
+}
+
+/* ================= 三种状态卡：追问 / 无解 / 故障（§3.1 铁律严格分流） ================= */
+.state-title  { font-weight: 700; margin-bottom: 8px; letter-spacing: 0.1em; }
+.state-body   { font-size: 0.95rem; color: var(--ink-dark); line-height: 1.7; }
+.state-note   { margin-top: 14px; font-size: 0.78rem; color: #94a3b8; }
+.state-ask    { border-left: 4px solid #f39c12; }
+.state-nosol  { border-left: 4px solid var(--ink-light); }
+.state-error  { border-left: 4px solid var(--cinnabar); }
+.state-ask .state-title   { color: #b9770e; }
+.state-nosol .state-title { color: var(--ink-light); }
+.state-error .state-title { color: var(--cinnabar); }
+.state-ask button {
+    margin-top: 12px; padding: 6px 14px; font-size: 0.82rem;
+    background: var(--ink-dark); color: #fff; border: none; border-radius: 50px;
     cursor: pointer; letter-spacing: 0.08em;
-  }
-  .ask-card button:hover { background: #4a5562; }
+}
+.state-ask button:hover { background: var(--cinnabar); }
+
+/* ================= 结果卡 ================= */
+.day-grid { display: flex; flex-direction: column; gap: 14px; }
+.day-row {
+    display: flex; gap: 16px; align-items: baseline;
+    padding: 12px 16px; border-radius: 10px;
+    background: rgba(15, 23, 42, 0.04);
+}
+.day-label { font-weight: 700; color: var(--cinnabar); white-space: nowrap; }
+.day-date  { font-size: 0.85rem; color: #94a3b8; white-space: nowrap; }
+.day-spots { font-size: 0.95rem; color: var(--ink-dark); line-height: 1.6; }
+.day-spots .ticket { font-size: 0.8rem; color: #64748b; }
+
+.budget-bar {
+    margin-top: 20px; padding: 14px 18px;
+    border-radius: 10px; background: rgba(192, 57, 43, 0.08);
+    display: flex; justify-content: space-between; align-items: baseline;
+}
+.budget-bar .label { font-size: 0.95rem; color: var(--ink-light); }
+.budget-bar .num   { font-size: 1.5rem; font-weight: 700; color: var(--cinnabar); }
+.budget-bar .cap   { font-size: 0.85rem; color: #94a3b8; }
+
+/* ================= 导览区 ================= */
+.guide-block { margin-bottom: 18px; }
+.guide-block .guide-lang {
+    font-size: 0.85rem; letter-spacing: 0.2em; color: #64748b; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 10px;
+}
+.guide-text {
+    font-size: 0.95rem; line-height: 1.9; color: var(--ink-dark);
+    padding: 16px 18px; border-radius: 10px;
+    background: rgba(15, 23, 42, 0.04);
+    white-space: pre-wrap;
+}
+.tts-row { display: flex; gap: 14px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+.tts-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 26px; border-radius: 50px; cursor: pointer;
+    background: var(--ink-dark); color: #fff; border: none;
+    font-family: var(--font-serif); font-size: 0.95rem; letter-spacing: 0.15em;
+    transition: var(--transition-smooth);
+}
+.tts-btn:hover { background: var(--cinnabar); }
+.tts-btn:disabled { background: #9aa6b2; cursor: not-allowed; }
+.tts-hint { font-size: 0.8rem; color: #94a3b8; }
+.tts-fallback { font-size: 0.85rem; color: #b9770e; display: none; }
+.tts-fallback.visible { display: inline-block; margin-left: 6px; }
+
+/* ================= 页脚 ================= */
+.footer-note {
+    text-align: center; font-size: 0.78rem; color: rgba(255, 255, 255, 0.5);
+    letter-spacing: 0.1em; margin-top: 50px;
+}
+
+/* ================= 响应式 ================= */
+@media (max-width: 768px) {
+    .logo .brand { font-size: 3rem; letter-spacing: 0.22em; margin-right: -0.22em; }
+    .logo .brand-sub { font-size: 0.85rem; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-item.span2 { grid-column: span 1; }
+    .day-row { flex-direction: column; gap: 6px; }
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>舟 · 游</h1>
-  <p>智慧旅行规划 · AI 协作契约 S4</p>
-</header>
-<main>
-  <form class="card" id="planForm" autocomplete="off">
-    <div class="grid">
-      <div class="field">
-        <label>出发地 origin</label>
-        <input name="origin" id="origin" value="杭州" required>
-      </div>
-      <div class="field">
-        <label>目的地 destination</label>
-        <input name="destination" id="destination" value="成都" required>
-      </div>
-      <div class="field">
-        <label>天数 days (1–7)</label>
-        <input name="days" id="days" type="number" value="5" required>
-      </div>
-      <div class="field">
-        <!-- S4 改动：people 默认值 2 → 1（§3.2 "缺省按 1" 自 S4 起生效，表单端补默认值） -->
-        <label>人数 people</label>
-        <input name="people" id="people" type="number" min="1" value="1">
-      </div>
-      <div class="field">
-        <label>总预算 total_budget (元)</label>
-        <input name="total_budget" id="total_budget" type="number" min="1" value="8000" required>
-      </div>
-    </div>
-    <button type="submit" id="go">开 始 规 划</button>
-  </form>
 
-  <div class="progress-wrap" id="progressWrap">
-    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-    <div class="progress-text" id="progressText">准备中...</div>
-  </div>
+<!-- 水墨背景层 -->
+<div class="scene">
+    <div class="mountain mountain-1"></div>
+    <div class="mountain mountain-2"></div>
+    <div class="mountain mountain-3"></div>
+    <svg class="birds" viewBox="0 0 100 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 30 Q20 20 30 30 Q20 25 10 30Z" fill="#fff"/>
+        <path d="M40 20 Q50 10 60 20 Q50 15 40 20Z" fill="#fff"/>
+        <path d="M70 35 Q80 25 90 35 Q80 30 70 35Z" fill="#fff"/>
+    </svg>
+</div>
+<div class="overlay"></div>
 
-  <div class="typer" id="typer"></div>
-  <div class="ask-card" id="askCard"></div>
-  <div class="no-solution-box" id="noSolutionBox"></div>
-  <div class="err-box" id="errBox"></div>
-  <div class="result-card" id="resultCard"></div>
-</main>
+<div class="page">
 
+    <!-- 页头（品牌区，堆叠布局：主标题 / 朱砂横线 / 副标） -->
+    <header class="logo">
+        <h1 class="brand">舟游</h1>
+        <div class="brand-rule"></div>
+        <p class="brand-sub">智慧旅行规划系统</p>
+    </header>
+
+    <!-- 表单区 -->
+    <section class="card visible" id="formCard">
+        <div class="card-title">规划你的旅程</div>
+        <form id="planForm" autocomplete="off" method="get">
+        <div class="form-grid">
+            <div class="form-item">
+                <label>出发地 <span class="req">*</span></label>
+                <input type="text" id="origin" name="origin" maxlength="20" value="杭州">
+            </div>
+            <div class="form-item">
+                <label>目的地 <span class="req">*</span></label>
+                <input type="text" id="destination" name="destination" maxlength="20" value="成都">
+                <span class="hint">当前知识库：北京 / 成都 / 杭州 / 苏州 / 西安</span>
+            </div>
+            <div class="form-item">
+                <label>天数 <span class="req">*</span></label>
+                <input type="number" id="days" name="days" value="5">
+            </div>
+            <div class="form-item">
+                <label>人数 <span class="req">*</span></label>
+                <input type="number" id="people" name="people" min="1" value="1">
+            </div>
+            <div class="form-item span2">
+                <label>总预算（元，全体人员总和） <span class="req">*</span></label>
+                <input type="number" id="totalBudget" name="total_budget" min="1" value="8000">
+            </div>
+            <!-- S8 preference 可选输入框（§3.2 / §X v1.4.4） -->
+            <div class="form-item span2">
+                <label>兴趣偏好（可选）</label>
+                <input type="text" id="preference" name="preference" maxlength="50" placeholder="如：历史、美食、亲子">
+                <span class="hint">影响检索语义词，≤50 字；留空 = 纯景点名检索</span>
+            </div>
+        </div>
+        <button type="submit" class="submit-btn" id="goBtn">开 始 规 划</button>
+        </form>
+    </section>
+
+    <!-- 进度区 -->
+    <section class="card" id="progressCard">
+        <div class="card-title">规划进度</div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <!-- 遗留①修复点：progressStatus 只做整行 textContent 替换，禁止 append -->
+        <div class="progress-status" id="progressStatus">准备中...</div>
+    </section>
+
+    <!-- 结果卡 -->
+    <section class="card" id="resultCard">
+        <div class="card-title" id="resultTitle">你的行程</div>
+        <div class="day-grid" id="dayGrid"></div>
+        <div class="budget-bar" id="budgetBar">
+            <span class="label">预算估算（校验引擎口径）</span>
+            <span><span class="num" id="estimatedNum">¥0</span> <span class="cap" id="budgetCap">/ 预算 ¥0</span></span>
+        </div>
+    </section>
+
+    <!-- 导览区（S8 v1.4.4 双语打字机 + 双语 TTS + 修复点击零响应） -->
+    <section class="card" id="guideCard">
+        <div class="card-title">专属导览</div>
+
+        <!-- 中文导览：打字机 + TTS 按钮 -->
+        <div class="guide-block">
+            <div class="guide-lang">中 文 导 览</div>
+            <div class="guide-text" id="guideCnText">（等待导览生成...）</div>
+            <div class="tts-row">
+                <button class="tts-btn" id="ttsBtn" type="button" disabled>
+                    <svg width="14" height="14" viewBox="0 0 576 512" fill="currentColor">
+                        <path d="M215.03 71.05L126.06 160H24c-13.26 0-24 10.74-24 24v144c0 13.25 10.74 24 24 24h102.06l88.97 88.95c15.03 15.03 40.97 4.47 40.97-16.97V88.02c0-21.46-25.96-31.98-40.97-16.97z"/>
+                    </svg>
+                    播放中文讲解
+                </button>
+                <span class="tts-fallback" id="ttsFallback">语音讲解暂时不可用</span>
+            </div>
+        </div>
+
+        <!-- 英文导览：打字机 + TTS 按钮（§X.1 lang=en） -->
+        <div class="guide-block">
+            <div class="guide-lang">ENGLISH GUIDE</div>
+            <div class="guide-text" id="guideEnText">（Waiting for guide generation...）</div>
+            <div class="tts-row">
+                <button class="tts-btn" id="ttsEnBtn" type="button" disabled>
+                    <svg width="14" height="14" viewBox="0 0 576 512" fill="currentColor">
+                        <path d="M215.03 71.05L126.06 160H24c-13.26 0-24 10.74-24 24v144c0 13.25 10.74 24 24 24h102.06l88.97 88.95c15.03 15.03 40.97 4.47 40.97-16.97V88.02c0-21.46-25.96-31.98-40.97-16.97z"/>
+                    </svg>
+                    Play English Guide
+                </button>
+                <span class="tts-fallback" id="ttsEnFallback">语音讲解暂时不可用</span>
+            </div>
+        </div>
+
+        <!-- 复用单 audio 元素：中文/英文按钮都用它播放，按 Content-Type 判定 -->
+        <audio id="ttsAudio" preload="none"></audio>
+    </section>
+
+    <!-- 追问卡（ask/clarify） -->
+    <section class="card state-ask" id="askCard">
+        <div class="state-title">需要补充信息</div>
+        <div class="state-body" id="askBody"></div>
+        <div class="state-note">请修改参数后重新提交</div>
+    </section>
+
+    <!-- 无解卡（业务无解 result/no_solution，§3.1 铁律：不是 error） -->
+    <section class="card state-nosol" id="noSolutionCard">
+        <div class="state-title">暂时无法规划</div>
+        <div class="state-body" id="noSolutionBody"></div>
+    </section>
+
+    <!-- 故障卡（技术故障 error/technical_failure） -->
+    <section class="card state-error" id="errorCard">
+        <div class="state-title">服务异常</div>
+        <div class="state-body" id="errorBody"></div>
+    </section>
+
+    <div class="footer-note">舟游 · 智慧旅行规划系统</div>
+</div>
+
+<!--
+  ═══════════════════════════════════════════════════════════════
+  业务 JS（全部按 spec v1.4.4 契约自写）
+  ─ EventSource 三字段 SSE（key/status/msg）
+  ─ 打字机（自适应速率，修 4）
+  ─ 遗留①修复（processing 帧不 typeInto）
+  ─ TTS fetch 接口（§X.1）
+  ─ 状态卡严格分流（§3.1 铁律）
+  ═══════════════════════════════════════════════════════════════
+-->
 <script>
 (() => {
-  const form        = document.getElementById('planForm');
-  const btn         = document.getElementById('go');
-  const pWrap       = document.getElementById('progressWrap');
-  const pFill       = document.getElementById('progressFill');
-  const pText       = document.getElementById('progressText');
-  const typer       = document.getElementById('typer');
-  const errBox      = document.getElementById('errBox');
-  const resultCard  = document.getElementById('resultCard');
-  const askCard     = document.getElementById('askCard');
-  const noSolutionBox = document.getElementById('noSolutionBox');
+  "use strict";
 
-  // 进度条：按 processing 事件数动态推进（S4 有 5 节点 + 可能回退，取当前/5 作为进度比）
-  const TOTAL_STAGES = 5;
-  let processingCount = 0;
+  // ====== DOM 引用 ======
+  const $ = (id) => document.getElementById(id);
+  const formCard      = $("formCard");
+  const progressCard  = $("progressCard");
+  const progressFill  = $("progressFill");
+  const progressStatus= $("progressStatus");
+  const resultCard    = $("resultCard");
+  const resultTitle   = $("resultTitle");
+  const dayGrid       = $("dayGrid");
+  const estimatedNum  = $("estimatedNum");
+  const budgetCap     = $("budgetCap");
+  const guideCard     = $("guideCard");
+  const guideCnText   = $("guideCnText");
+  const guideEnText   = $("guideEnText");
+  const askCard       = $("askCard");
+  const askBody       = $("askBody");
+  const noSolutionCard= $("noSolutionCard");
+  const noSolutionBody= $("noSolutionBody");
+  const errorCard     = $("errorCard");
+  const errorBody     = $("errorBody");
+  const goBtn         = $("goBtn");
+  const ttsBtn        = $("ttsBtn");
+  const ttsEnBtn      = $("ttsEnBtn");
+  const ttsAudio      = $("ttsAudio");
+  const ttsFallback   = $("ttsFallback");
+  const ttsEnFallback = $("ttsEnFallback");
 
-  function showErr(msg) {
-    errBox.textContent = msg;
-    errBox.classList.add('visible');
+  // ====== S8 TTS 文本缓存（根治"点击零响应"根因：不从 DOM textContent 取）======
+  // 从 SSE guide_cn/guide_en 帧取完整文本——打字机清空/异步渲染不影响
+  let _ttsCnBuffer = "";
+  let _ttsEnBuffer = "";
+
+  // ====== S8 TTS 音频缓存（防限流 503：同一文本重复请求 edge-tts 被限流）======
+  // _ttsCache[lang] = { url: <objectURL>, blob: <Blob> }
+  const _ttsCache = { zh: null, en: null };
+  // 按钮文案三态：play → pause → resume → pause（循环）
+  const _TTS_LABELS = {
+    zh_play:   "播放中文讲解",
+    zh_pause:  "暂停",
+    zh_resume: "继续播放",
+    en_play:   "Play English Guide",
+    en_pause:  "Pause",
+    en_resume: "Resume",
+  };
+  // 哪语言在播放中（用于互斥 pause + ended 事件复位）
+  let _ttsPlayingLang = null;
+
+
+  // ====== 状态清理 ======
+  function hideAllDynamic() {
+    progressCard.classList.remove("visible");
+    resultCard.classList.remove("visible");
+    guideCard.classList.remove("visible");
+    askCard.classList.remove("visible");
+    noSolutionCard.classList.remove("visible");
+    errorCard.classList.remove("visible");
+    progressFill.style.width = "0%";
+    progressStatus.textContent = "准备中...";
+    dayGrid.innerHTML = "";
+    guideCnText.textContent = "";
+    guideEnText.textContent = "";
+    // 中文 TTS：复位 + 释放音频缓存
+    ttsBtn.disabled = true;
+    ttsBtn.textContent = _TTS_LABELS.zh_play;      // 文案复位
+    ttsAudio.pause();
+    ttsAudio.removeAttribute("src");
+    if (_ttsCache.zh) { URL.revokeObjectURL(_ttsCache.zh.url); _ttsCache.zh = null; }
+    ttsFallback.classList.remove("visible");
+    // 英文 TTS：同步复位
+    ttsEnBtn.disabled = true;
+    ttsEnBtn.textContent = _TTS_LABELS.en_play;
+    if (_ttsCache.en) { URL.revokeObjectURL(_ttsCache.en.url); _ttsCache.en = null; }
+    ttsEnFallback.classList.remove("visible");
+    // 文本缓存清零 + 播放态复位
+    _ttsCnBuffer = "";
+    _ttsEnBuffer = "";
+    _ttsPlayingLang = null;
   }
-  function clearErr() { errBox.classList.remove('visible'); errBox.textContent=''; }
-  function clearAllResultAreas() {
-    clearErr();
-    noSolutionBox.classList.remove('visible');
-    noSolutionBox.textContent = '';
-    askCard.classList.remove('visible');
-    askCard.innerHTML = '';
-    resultCard.classList.remove('visible');
-    typer.classList.remove('visible');
-    typer.textContent = '';
-    pFill.style.width = '0%';
-    processingCount = 0;
-  }
 
-  function renderItinerary(it) {
-    let html = `<h2>✦ ${it.origin} → ${it.destination} · ${it.days.length} 天行程 ✦</h2>`;
-    for (const d of it.days) {
-      html += `<div class="day-block"><h3>Day ${d.day} · ${d.date}</h3><ul class="spot-list">`;
-      for (const s of d.spots) {
-        const t = s.ticket ? `（门票 ¥${s.ticket}）` : '（免票）';
-        html += `<li>${s.name} · 约 ${s.duration_h}h ${t}</li>`;
-      }
-      html += `</ul></div>`;
-    }
-    html += `<div class="summary">`
-          + `预算 上限 ¥${it.budget_summary.total} / 估算 ¥${it.budget_summary.estimated}　|　共 ${it.people} 人`
-          + `</div>`;
-    resultCard.innerHTML = html;
-    resultCard.classList.add('visible');
-  }
-
-  // 打字机
+  // ====== 打字机（修 4：自适应速率） ======
+  // delay = min(28, 10000 / len) ms — 整段打完控制在 ~10s，28ms 只作上限
   function typeInto(el, text) {
-    return new Promise(resolve => {
-      el.textContent = '';
-      el.classList.add('visible');
+    return new Promise((resolve) => {
+      if (!text) { resolve(); return; }
+      el.textContent = "";
+      const delay = Math.min(28, Math.max(5, Math.round(10000 / text.length)));
       let i = 0;
       const timer = setInterval(() => {
         if (i >= text.length) { clearInterval(timer); resolve(); return; }
         el.textContent += text.charAt(i++);
-      }, 30);
+      }, delay);
     });
   }
 
-  // --- SSE 核心 ---
-  let es = null;
+  // ====== 进度条 ======
+  // S7/S7.6 有 6 节点（init/scan/rank/pick_day/compose/guide）+ 可能回退
+  const TOTAL_STAGES = 6;
+  let processingCount = 0;
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    clearAllResultAreas();
+  function updateProgress(msg) {
+    processingCount++;
+    const pct = Math.min(90, Math.round(processingCount / TOTAL_STAGES * 90));
+    progressFill.style.width = pct + "%";
+    // 遗留①修复：整行 textContent 替换，禁止 append 叠加乱码
+    progressStatus.textContent = msg;
+  }
 
-    const params = new URLSearchParams();
-    for (const f of ['origin','destination','days','people','total_budget']) {
-      let v = document.getElementById(f).value.trim();
-      if (f === 'people' && v === '') v = '1';   // S4 "缺省按 1"（§3.2）
-      params.append(f, v);
+  // ====== 渲染行程卡（done 帧 msg） ======
+  function renderItinerary(it) {
+    resultTitle.textContent = `你的行程 · ${it.origin} → ${it.destination}（${it.people} 人 · ${it.days.length} 天）`;
+
+    let html = "";
+    for (const d of it.days) {
+      const spotsHtml = d.spots.map(s => {
+        const dur = s.duration_h ? ` · ${s.duration_h}h` : "";
+        const tkt = (s.ticket !== undefined && s.ticket > 0) ? ` · ¥${s.ticket}` : " · 免费";
+        return `${s.name}${dur}${tkt}`;
+      }).join(" → ");
+      const dateOnly = (d.date || "").length >= 10 ? d.date.slice(5) : (d.date || "");
+      html += `<div class="day-row">
+        <span class="day-label">Day ${d.day}</span>
+        <span class="day-date">${dateOnly}</span>
+        <span class="day-spots">${spotsHtml}</span>
+      </div>`;
+    }
+    dayGrid.innerHTML = html;
+
+    const bs = it.budget_summary || {};
+    estimatedNum.textContent = `¥${bs.estimated ?? 0}`;
+    budgetCap.textContent = `/ 预算 ¥${bs.total ?? 0}`;
+  }
+
+  // ====== TTS 播放/暂停切换 + 音频缓存（防 edge-tts 限流 503）======
+  // 每语言缓存 blob 的 objectURL；缓存命中一律不 fetch；播放/暂停/续播三态切换
+  // 共用单 audio 元素：播 A 时点 B 先 pause A 再播 B（audio 只有一个）
+  // ended 事件 → 文案复位"播放中文讲解"/"Play English Guide"
+  //
+  // 状态机铁律（按优先级）：
+  //   1. 状态先落、播放后动——先写 _ttsCache[lang] 和 _ttsPlayingLang，再设 src、再 play
+  //   2. 缓存命中分支禁止 fetch（核心纪律）
+  //   3. ended 事件异步置 null 后，按钮文案自动复位，下次点击走"从头播"分支（正常行为）
+
+  // === 辅助：ended 全局监听 ===
+  ttsAudio.addEventListener("ended", () => {
+    if (_ttsPlayingLang === "zh") {
+      ttsBtn.textContent = _TTS_LABELS.zh_play;
+    } else if (_ttsPlayingLang === "en") {
+      ttsEnBtn.textContent = _TTS_LABELS.en_play;
+    }
+    _ttsPlayingLang = null;
+  });
+
+  // === 单一共享函数：ttsToggle(lang) ===
+  // zh/en 传参调用；配置通过 _TTS_CFGS 查表（按钮/缓存 key/label/文本 buffer/fallback）
+  const _TTS_CFGS = {
+    zh: {
+      btn: () => ttsBtn,
+      playing_label: _TTS_LABELS.zh_pause,
+      resume_label:  _TTS_LABELS.zh_resume,
+      play_label:    _TTS_LABELS.zh_play,
+      buffer: () => _ttsCnBuffer,
+      fallback: () => ttsFallback,
+      cache_key: "zh",
+      other_lang: "en",
+    },
+    en: {
+      btn: () => ttsEnBtn,
+      playing_label: _TTS_LABELS.en_pause,
+      resume_label:  _TTS_LABELS.en_resume,
+      play_label:    _TTS_LABELS.en_play,
+      buffer: () => _ttsEnBuffer,
+      fallback: () => ttsEnFallback,
+      cache_key: "en",
+      other_lang: "zh",
+    },
+  };
+
+  async function ttsToggle(lang) {
+    const cfg = _TTS_CFGS[lang];
+    const btn = cfg.btn();
+    const fb  = cfg.fallback();
+    const other = _TTS_CFGS[cfg.other_lang];
+    const otherBtn = other.btn();
+
+    // 文本守卫
+    if (!cfg.buffer().trim()) {
+      fb.textContent = lang === "zh"
+        ? "导览文本还在生成中，请稍候再点"
+        : "English guide not ready yet, please try later";
+      fb.classList.add("visible");
+      return;
     }
 
-    btn.disabled = true;
-    pWrap.classList.add('visible');
+    const cache = _ttsCache[lang];
+    const same   = (_ttsPlayingLang === lang);
+    const otherActive = (_ttsPlayingLang !== null && _ttsPlayingLang !== lang);
 
-    const url = `/api/stream?${params.toString()}`;
+    // ========== 优先级 1：无缓存 → fetch → 状态先落 ==========
+    if (!cache) {
+      btn.disabled = true;
+      btn.textContent = "生成中…";
+      fb.classList.remove("visible");
+      try {
+        const url = `/api/tts?lang=${lang}&text=${encodeURIComponent(cfg.buffer())}`;
+        const resp = await fetch(url);
+        const ct = resp.headers.get("Content-Type") || "";
+        if (ct.includes("audio/mpeg")) {
+          const blob = await resp.blob();
+          const objUrl = URL.createObjectURL(blob);
+
+          // ★ 状态先落铁律：先写缓存 + playingLang，再设 src + play
+          _ttsCache[lang] = { url: objUrl, blob: blob };   // ← 缓存写入（行 1）
+          _ttsPlayingLang = lang;                           // ← 状态写入（行 2）
+          ttsAudio.src = objUrl;                            // ← src（行 3）
+          btn.textContent = cfg.playing_label;              // ← 文案（行 4）
+          await ttsAudio.play();                            // ← 最后才 play（行 5）
+        } else {
+          fb.textContent = "语音讲解暂时不可用";
+          fb.classList.add("visible");
+          btn.textContent = cfg.play_label;
+        }
+      } catch (e) {
+        fb.textContent = "语音讲解暂时不可用";
+        fb.classList.add("visible");
+        btn.textContent = cfg.play_label;
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+
+    // ========== 优先级 2：同语言 + 正在播 → pause ==========
+    if (same && !ttsAudio.paused) {
+      ttsAudio.pause();
+      btn.textContent = cfg.resume_label;
+      return;
+    }
+
+    // ========== 优先级 3：同语言 + 暂停 → 从暂停点续播（不重设 src）==========
+    if (same && ttsAudio.paused) {
+      await ttsAudio.play();    // 从暂停点续，不从头来
+      btn.textContent = cfg.playing_label;
+      return;
+    }
+
+    // ========== 优先级 4：异语言在播 → 先 pause A 再播 B ==========
+    if (otherActive) {
+      ttsAudio.pause();
+      otherBtn.textContent = other.play_label;
+      _ttsPlayingLang = null;
+      //  fall through ↓ 到优先级 5
+    }
+
+    // ========== 优先级 5：有缓存 + 无播放（ended 复位后 / 刚 pause 了异语言）==========
+    // 状态先落铁律：先写 playingLang，再设 src、再 play
+    _ttsPlayingLang = lang;                               // ← 状态先落
+    ttsAudio.src = cache.url;                              // ← src 后
+    btn.textContent = cfg.playing_label;                  // ← 文案
+    await ttsAudio.play();                                 // ← 最后才 play
+    fb.classList.remove("visible");
+  }
+
+  ttsBtn.addEventListener("click", () => ttsToggle("zh"));
+  ttsEnBtn.addEventListener("click", () => ttsToggle("en"));
+
+  // ====== SSE 核心（§3.1 契约） ======
+  let es = null;
+
+  function buildQueryString() {
+    // 缺陷 A 根因（已修复 L506）：URLSearchParams 里 shorthand 属性名写成了
+    // `destination`，但实际变量名叫 `dest`——浏览器 scope chain 查到 window.destination，
+    // 又因 <input id="destination"> 触发 DOM legacy named access（HTML spec 规定
+    // 带 id 的元素自动挂到 window 上），window.destination 返回 HTMLInputElement
+    // 对象，被 URLSearchParams 隐式 stringify 成 "[object HTMLInputElement]"。
+    // 修复：显式写 destination: dest，key 是 "destination"，value 是 dest 变量。
+    const origin = $("origin").value.trim();
+    const dest   = $("destination").value.trim();
+    const days   = $("days").value.trim();
+    const people = $("people").value.trim() || "1";   // S4 "缺省按 1"
+    const budget = $("totalBudget").value.trim();
+    const pref   = $("preference").value.trim();     // S8 preference 可选
+
+    const params = new URLSearchParams({
+      origin, destination: dest, days, people, total_budget: budget
+    });
+    if (pref) params.set("preference", pref);
+    return params.toString();
+  }
+
+  function closeEs() {
+    if (es) { es.close(); es = null; }
+  }
+
+  // submit 监听绑在 form#planForm 上（submit 事件确实会冒泡到祖先 section，
+  // 原绑 section#formCard 也能触发，但绑 form 更符合事件语义）。
+  const planForm = $("planForm");
+  planForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    hideAllDynamic();
+
+    const qs = buildQueryString();
+    if (!qs) { errorBody.textContent = "请填写完整信息"; errorCard.classList.add("visible"); return; }
+
+    goBtn.disabled = true;
+    progressCard.classList.add("visible");
+    processingCount = 0;
+
+    const url = `/api/stream?${qs}`;
     es = new EventSource(url);
 
     es.onmessage = (ev) => {
       let data;
-      try { data = JSON.parse(ev.data); }
-      catch { return; }
-
+      try { data = JSON.parse(ev.data); } catch { return; }
       const { status, key, msg } = data;
 
-      // === result/done：正常完成（§3.1 铁律：result 后 es.close()） ===
-      if (status === 'result' && key === 'done') {
-        es.close();
-        pFill.style.width = '100%';
-        pText.textContent = '规划完成';
+      // === done result：正常完成（§3.1 铁律 result 后 es.close()） ===
+      if (status === "result" && key === "done") {
+        closeEs();
+        progressFill.style.width = "100%";
+        progressStatus.textContent = "规划完成";
         renderItinerary(msg);
-        btn.disabled = false;
+        resultCard.classList.add("visible");
+        guideCard.classList.add("visible");
+        // 修正 3-2：done 帧启用条件改为基于缓存（缓存才是权威数据源）
+        // guide_cn/guide_en 帧已在流式到达时各自启用按钮；done 帧再保底兜底
+        if (_ttsCnBuffer.trim()) ttsBtn.disabled = false;
+        if (_ttsEnBuffer.trim()) ttsEnBtn.disabled = false;
+        goBtn.disabled = false;
         return;
       }
 
-      // === result/no_solution：业务无解（§3.1 铁律：result 后 es.close()） ===
-      // 修正 5：这是 result 不是 error —— 业务无解是正常分支
-      if (status === 'result' && key === 'no_solution') {
-        es.close();
-        pFill.style.width = '100%';
-        pText.textContent = '无法规划';
-        noSolutionBox.innerHTML = `<h3>无法规划本次行程</h3><div>${msg}</div>`;
-        noSolutionBox.classList.add('visible');
-        btn.disabled = false;
+      // === guide_cn：中文导览打字机逐字渲染 + 缓存 ===
+      if (status === "streaming" && key === "guide_cn") {
+        _ttsCnBuffer = msg || "";            // 缓存完整文本（权威数据源）
+        typeInto(guideCnText, msg || "");
+        // 修正 3-3：基于缓存启用按钮（!msg 即空值/占位 → 不启用）
+        ttsBtn.disabled = !msg;
+        return;
+      }
+      // === guide_en：英文导览打字机逐字渲染 + 缓存 ===
+      if (status === "streaming" && key === "guide_en") {
+        _ttsEnBuffer = msg || "";
+        typeInto(guideEnText, msg || "");
+        ttsEnBtn.disabled = !msg;
         return;
       }
 
-      // === ask/clarify：追问（修正 6：收到后 es.close()，用户改参数重提） ===
-      if (status === 'ask' && key === 'clarify') {
-        es.close();
-        pWrap.classList.remove('visible');
-        askCard.innerHTML = `<h3>需要更多信息</h3><div>${msg}</div><button onclick="document.getElementById('days').focus();">重新填写</button>`;
-        askCard.classList.add('visible');
-        btn.disabled = false;
+      // === no_solution result：业务无解（§3.1 铁律 result 后 es.close()） ===
+      if (status === "result" && key === "no_solution") {
+        closeEs();
+        progressFill.style.width = "100%";
+        progressStatus.textContent = "无法规划";
+        noSolutionBody.textContent = msg;
+        noSolutionCard.classList.add("visible");
+        goBtn.disabled = false;
         return;
       }
 
-      // === error/technical_failure：技术故障（§X 语义约束 2：error 通道接于 S4） ===
-      // 与 no_solution 严格区分：这是技术问题不是业务无解
-      if (status === 'error') {
-        es.close();
-        pWrap.classList.remove('visible');
-        showErr(msg);
-        btn.disabled = false;
+      // === ask/clarify：追问 ===
+      if (status === "ask" && key === "clarify") {
+        closeEs();
+        progressCard.classList.remove("visible");
+        askBody.textContent = msg;
+        askCard.classList.add("visible");
+        goBtn.disabled = false;
         return;
       }
 
-      // === processing：正常进度 ===
-      if (status === 'processing') {
-        processingCount++;
-        // 动态进度：当前节点数/总节点数 * 90（留 10% 给 done）
-        const pct = Math.min(90, Math.round(processingCount / TOTAL_STAGES * 90));
-        pFill.style.width = pct + '%';
-        pText.textContent = msg || `阶段 ${processingCount}`;
-        typeInto(typer, msg || `阶段 ${processingCount}`);
+      // === error：技术故障（§X 语义约束 2：error 通道） ===
+      if (status === "error") {
+        closeEs();
+        progressCard.classList.remove("visible");
+        errorBody.textContent = msg;
+        errorCard.classList.add("visible");
+        goBtn.disabled = false;
+        return;
+      }
+
+      // === processing：正常进度（遗留①修复——不 typeInto！只整行替换） ===
+      if (status === "processing") {
+        updateProgress(msg);
+        return;
       }
     };
 
-    // onerror：EventSource 收不到 400 响应体，用 fetch 补取
+    // onerror：HTTP 400 / 网络中断
     es.onerror = () => {
-      es.close();
-      btn.disabled = false;
+      closeEs();
+      goBtn.disabled = false;
       fetch(url)
         .then(r => r.json().catch(() => ({ msg: `HTTP ${r.status}` })))
         .then(j => {
-          // S4 起：HTTP 400 仍是参数校验错误（不进 SSE）
-          // 用红色错误箱显示（不是 ask 也不是 no_solution）
-          showErr(j.msg || '连接中断');
-          pWrap.classList.remove('visible');
+          errorBody.textContent = j.msg || "连接中断";
+          errorCard.classList.add("visible");
+          progressCard.classList.remove("visible");
         })
         .catch(() => {
-          showErr('连接中断');
-          pWrap.classList.remove('visible');
+          errorBody.textContent = "连接中断，请检查网络后重试";
+          errorCard.classList.add("visible");
+          progressCard.classList.remove("visible");
         });
     };
   });

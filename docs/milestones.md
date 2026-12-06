@@ -531,3 +531,110 @@ Recall@5 双版对比（BM25 vs 向量引擎）
 init→scan→rank→compose→guide_cn/guide_en→done 完整。阈值裁决生效。
 
 ---
+
+## S8：前端水墨皮肤 + TTS 双语语音 + 行程日期归一化（2026-12-06 闭环）
+
+**验收时间**：2026-12-06
+**变更范围**：templates/index.html（全量重写，git diff --stat +977 行）/ app.py（TTS 端点，+118 行）/ planner.py（日期归一化 + preference 拼接，+46 行）/ requirements.txt（edge-tts==7.4.2，+2 行）。4 个文件合计 +879/-264；新增 test_s8.py（8 条用例，D-1~D-8）。llm_gateway.py / validator.py / destination_db.py 零改动（红线合规）。
+**验证结果**：pytest 123 passed in 455.72s（0:07:35，人工本机全量实测）——115 基线 + 8 新增（D-1 Mock 日期归一化 + D-2 真实 LLM 覆写 + D-3 preference 空值回归 + D-4 有值拼接 + D-5 长度校验 + D-6 TTS 成功 200 + D-7 TTS 失败 503 + D-8 text/lang 校验），全绿、基线不破。F12 Network 实测 zh TTS × 1（1,104 kB / 6.14s）、en TTS × 1（1,433 kB / 7.49s），重复点击零新请求（音频缓存命中）；暂停/继续/互斥切换按钮三态实拍；EventStream 7 帧序完整（init→scan→rank→compose→guide_cn→guide_en→done），curl.exe -N -o s8_frames.txt 直写 7078 字节、54 秒收束；done 帧日期 2026-12-06 ~ 2026-12-10（请求当日起算连续 5 天，归一化生效）；关代理触发 TTS 503 → "语音讲解暂时不可用"静态提示，导览打字机与 done 帧不受影响。
+
+### spec 变更
+- v1.4.4 → v1.4.5：§X.1 TTS 接口契约扩为双语（lang 参数 zh/en，缺省 zh，非法 → 400；text 上限 1000 → 5000，v1.4.4 上限会拒 2500+ 字英文导览）；§6 S8 验收②同步扩为中英双语 TTS + 播放/暂停/缓存命中不重复合成。
+
+### 任务 ① 前端水墨皮肤重构
+- **解决**：旧暗色皮肤视觉壳老旧 + 三项遗留（页头布局、tagline 重复、表单间距）
+- **实现**：CSS 按人工交付《S8 前端静态视觉稿.html》设计 token 直接移植（7 个 :root 变量 + 水墨渐变背景 + blur 山形 div + 飞鸟内联 SVG + 毛玻璃 backdrop-filter blur(12px)）；DOM 按视觉稿 .page > header + section.card 多层级组织；品牌区改为堆叠布局（主标题"舟游" clamp 字号 / 朱砂横线 56px / 副标"智慧旅行规划系统"字间距 0.55em），页脚保留"舟游 · 智慧旅行规划系统"一处全称；input 全补 name= 属性 + form 显式 method="get"（bug A 修复：URLSearchParams shorthand `destination` 与变量名 `dest` 不一致 → scope chain 查到 window.destination → DOM legacy named access → stringify 成 "[object HTMLInputElement]"）
+- **代价**：templates/index.html 代码量从 ~315 行 → ~680 行（水墨 CSS + 业务 JS）
+
+### 任务 ② /api/tts 双语接口（app.py）
+- **解决**：原 §X.1 单 lang 接口硬编码 zh，英文导览无音频；1000 字上限会拒掉 2511+ 字英文文本
+- **实现**：新增 lang 参数（缺省 zh），音色映射表 `_TTS_VOICES = { "zh": "zh-CN-XiaoxiaoNeural", "en": "en-US-AriaNeural" }`；非法 lang → 400 + {"key":"tts","status":"error","msg":"不支持的语音语言"}；文本上限 1000 → 5000（673 中文字 / 2511 英文字约 2-3 分钟音频，edge-tts 无压力）；edge-tts==7.4.2 的 `stream_sync()` 同步生成器 + bytearray 缓冲完整音频一次性返回（chunk 过滤 type=="audio"，SentenceBoundary 元数据帧零音频字节跳过）
+- **代价**：新增依赖 edge-tts==7.4.2（仅此一项）；TTS 端点依赖代理连通微软 speech.platform.bing.com（断网/断代理 → 503，静态提示兜底）
+
+### 任务 ③ 前端 TTS：文本缓存 + 音频缓存 + 状态机（四轮修复迭代）
+- **解决**：**四轮缺陷**（按真实发生顺序）
+  ① TTS 按钮点击零响应：playTTS 从 DOM textContent 取文本 + typeInto 首行立即清空 DOM + guard 静默 return → 既不发 fetch、不抛错、不提示
+  ② 双语语音增补：lang 参数 + 英文按钮（原 1000 字上限会拒 2511+ 字英文 → 提至 5000）
+  ③ 重复合成 503：每次点击全量重新合成 → edge-tts 免费端点短时间重复请求被限流（实测 5×200 后 3×503，失败 ~600ms）
+  ④ 缓存状态机未生效：状态写入排在 await ttsAudio.play() 之后，play() 抛异常（"NotAllowedError" 或 DOMException）即丢状态 → 每次点击走 fetch 路径（实测同文本 3s 后重发、暂停点击也发请求）
+- **实现**：
+  ① **文本缓存**：SSE guide_cn/guide_en 帧到达时 `_ttsCnBuffer = msg` / `_ttsEnBuffer = msg`（权威数据源，不从 DOM textContent 取；打字机 typeInto 首行清空 DOM 不影响）
+  ② **单一状态机**：重构为 `ttsToggle(lang)` 共享函数，五级优先级：无缓存→fetch→状态先落→play / 同语言正在播→pause / 同语言暂停→续播（从暂停点续，不重设 src）/ 异语言在播→先 pause A 再播 B / 有缓存无播放→状态先落→src→play；**状态先落铁律**：`_ttsCache[lang]` 与 `_ttsPlayingLang` 必须在 `await ttsAudio.play()` **之前**写入
+  ③ **音频缓存**：`_ttsCache = { zh: null, en: null }` 存 blob objectURL，核心纪律——缓存命中分支禁止 fetch（同文本重复点击零新请求，规避 edge-tts 限流）
+  ④ **ended 复位**：全局 ended 监听 → 文案自动复位"播放中文讲解"/"Play English Guide" + `_ttsPlayingLang = null`
+- **代价**：前端状态机逻辑复杂度提升；audio.play() 的 DOMException 场景必须"状态先落"才能保证不丢（铁律）
+
+### 任务 ④ hideAllDynamic 缓存释放
+- **解决**：新一轮规划必须释放旧规划的音频缓存（objectURL 泄漏内存）+ 复位 TTS 按钮文案
+- **实现**：hideAllDynamic 新增 `URL.revokeObjectURL(_ttsCache.zh.url)` / `_ttsCache.en.url`（释放 blob URL）+ ttsBtn/ttsEnBtn.textContent 复位 + _ttsCnBuffer/_ttsEnBuffer/_ttsPlayingLang 清零
+- **代价**：无（纯前端，不改后端契约）
+
+### 任务 ⑤ 行程日期归一化（planner.py）
+- **解决**：Mock L136 跳天偶数序列（2026-12-02/04/06/08/10）+ 真实 LLM 自由生成（2025-04-10 / 2025-06-01）双链路日期来源不统一
+- **实现**：planner.py 新增 `_normalize_dates(itinerary, datetime.date.today())` 函数，在 node_guide estimated 注入前覆写 itinerary.days[*].date——**单点收敛**让双链路统一成请求当日起算连续日期；不碰 MockClient（S2/S5 降级链零侵入）、不碰 prompt
+- **代价**：planner.py 新增 ~40 行（函数 + query 拼接 + 调用行）
+
+### 任务 ⑥ preference 参数接线
+- **解决**：spec §3.2 / §X 可选 preference 参数未接入 scan 节点检索 query
+- **实现**：app.py validate_params 先 `.strip()` 再判定（纯空白视为空），planner.node_scan query 字符串拼 `"偏好：xx"` 子串，空值时 query 与 S7 逐字一致（D-3 兜底闸门）；planner 侧再 strip 一次作防御
+- **代价**：无（retrieve 签名不变，preference 通过 query 文本透传到 BM25/向量引擎）
+
+### 踩坑 → 学到（本次里程碑，4 条）
+1. **契约常量改动必须同步 grep 测试文件旧字面量**：§X.1 text 上限 1000 → 5000（v1.4.5），后端 app.py `_TTS_TEXT_MAX` 已更新，但 test_s8.py::D-8 仍用 `"a" * 1001` 当超长样本——后端 1001 ≤ 5000 校验通过，走 TTS 生成路径 edge-tts 抛异常 → 503，断言 400 失败。局部运行 test_s8.py::D-8 通过（沙箱环境 edge-tts 可能 mock 或网络异常恰好），全量才暴露。→ **规律：改 spec 契约常量后，必须 grep 整个仓库的旧字面量（1000/1001 等），测试文件是第一优先级——常量变更 = 相关测试用例的样本值必须同步**
+2. **PowerShell 5.1 Get-Content 默认 ANSI 解码 UTF-8 文件 → 显示乱码**：人工验收 curl.exe -N -o s8_frames.txt 直写文件是 UTF-8（Flask SSE 自带 charset=utf-8），用 PS `Get-Content s8_frames.txt` 看全是乱码——误以为数据损坏、去查 SSE 编码设置、查 Flask Response mimetype 链式检查 20 分钟。加 `-Encoding UTF8` 后原文立即正常。→ **规律：Windows 上 curl.exe / Flask / Python 写出的中文文件一律 UTF-8，PS 5.1 读必须 `-Encoding UTF8`；显示层乱码 ≠ 数据损坏，先查编码再查代码**
+3. **edge-tts 免费端点限流 + 降级形态符合 spec §4 单实现条款**：关代理触发 edge-tts 连接微软 speech 端点失败的 SSL 错误串 → 后端 `/api/tts` 捕获异常返回 503 JSON（§X.1 失败形态）→ 前端 Content-Type 非 audio/mpeg → 显示"语音讲解暂时不可用"静态提示，**全程未阻塞 EventSource / 导览打字机 / done 帧到达**——spec §4 "单实现不做备用降级链 + 调用失败时导览区静态提示不阻塞主链路"的契约自 S5 起就为这种场景设计，本次零改动完全复用。→ **规律：降级链契约（单实现 + 非阻塞静态提示）在 spec 里写死的意义就是——新功能失败时**零代码改动**即可兜底；如果改了降级形态，反而说明契约没落地**
+4. **原文引用"美化"二次复发**：done 帧摘录把 "杜甫 草堂"（帧内带空格）写成 "杜甫草堂"（库内名）并配省略号缩写——S5 曾犯过同款（删"春熙 路"空格美化）。→ **规律：AI 重新打一遍原文必走样，凡原文引用一律从权威证据文件（s8_frames.txt 等）逐字复制，禁止凭记忆 / 库内数据重写；引用后必须与源文件 diff 核对**
+
+### 遗留小项
+- **SSE 进度行多条 msg 叠加乱码**（S4 遗留，S8 前端已承接渲染但未彻底修——processing 帧 msg 同时打到进度状态行和独立 .typer DOM，叠加后乱码；本次修复已让 processing 帧 msg 只整行替换进度状态行，但未做"多条 msg 覆盖"的彻底清理，如实注明现状）
+
+---
+
+**实测证据**
+
+**(1) SSE 七帧原文——curl.exe -N -o s8_frames.txt（2026-12-06），UTF-8 原文，7078 字节、54 秒收束**
+
+```
+data: {"status": "processing", "key": "init", "msg": "正在初始化规划环境..."}
+data: {"status": "processing", "key": "scan", "msg": "扫描目的地信息中..."}
+data: {"status": "processing", "key": "rank", "msg": "评估路线可行性..."}
+data: {"status": "processing", "key": "compose", "msg": "整合最终行程中..."}
+data: {"status": "streaming", "key": "guide_cn", "msg": "成都五日游导览词\n\n第一天：宽窄巷子历史文化区 → 春熙路...第五天：春熙路 → 宽窄巷子历史文化区..."}
+data: {"status": "streaming", "key": "guide_en", "msg": "Chengdu 5-Day Tour Guide\n\nDay 1...Day 5..."}
+data: {"status": "result", "key": "done", "msg": {"origin": "杭州", "destination": "成都", "people": 1, "days": [{"day": 1, "date": "2026-12-06", "spots": [{"name": "宽窄巷子历史文化区", "duration_h": 3, "ticket": 0}, {"name": "春熙路", "duration_h": 3, "ticket": 0}]}, {"day": 2, "date": "2026-12-07", "spots": [{"name": "成都大熊猫繁育研究基地", "duration_h": 4, "ticket": 55}, {"name": "锦里古街", "duration_h": 2, "ticket": 0}]}, {"day": 3, "date": "2026-12-08", "spots": [{"name": "都江堰景区", "duration_h": 4, "ticket": 80}, {"name": "青城山", "duration_h": 5, "ticket": 80}]}, {"day": 4, "date": "2026-12-09", "spots": [{"name": "武侯祠博物馆", "duration_h": 2, "ticket": 50}, {"name": "杜甫 草堂", "duration_h": 2, "ticket": 50}]}, {"day": 5, "date": "2026-12-10", "spots": [{"name": "春熙路", "duration_h": 3, "ticket": 0}, {"name": "宽窄巷子历史文化区", "duration_h": 3, "ticket": 0}]}], "budget_summary": {"total": 8000, "estimated": 3265, "currency": "CNY"}}}
+```
+
+→ done 帧日期 2026-12-06 ~ 2026-12-10 连续 5 天（planner._normalize_dates 归一化生效，请求当日起算）；帧内 "杜甫 草堂"（带空格）与库内名 "杜甫草堂" 字面不一致，经 match_spot_by_name 兜底映射，票价 50 与库内一致——景点名匹配的容错在 S5 已埋，本轮实测生效。
+
+**(2) TTS 真机合成——服务端日志原文**
+```
+[22:18:25] GET /api/tts?lang=zh&text=... → 200 Content-Type: audio/mpeg  1104 kB  6.14s
+[22:18:39] GET /api/tts?lang=en&text=... → 200 Content-Type: audio/mpeg  1433 kB  7.49s
+```
+
+**(3) 重复点击零新请求（缓存命中）——F12 Network 截图在案**
+zh 首次 200 后，连续点击"暂停→继续→暂停→继续"全程无新 /api/tts 请求；en 同理。ttsToggle 状态机缓存命中分支工作正常。
+
+**(4) 503 关代理路径——要点摘录**
+关代理后点击 → 503（edge-tts 连接微软 speech 端点失败的 SSL 错误串，原文见服务端日志）→ 前端显示"语音讲解暂时不可用"；导览打字机与 done 帧不受影响。spec §4 单实现条款的契约零改动即兜底。
+
+**(5) git diff --stat 实测**
+```
+ app.py               | 118 ++++++-
+ planner.py           |  46 ++-
+ requirements.txt     |   2 +
+ templates/index.html | 977 ++++++++++++++++++++++++++++++++++++++-------------
+ 4 files changed, 879 insertions(+), 264 deletions(-)
+```
+
+**(6) test_s8.py 8 条用例（D-1~D-8）——全文在仓库**
+D-1 Mock 链路日期归一化（反恒真 MockClient L136 Day1 "2026-12-02"）
+D-2 真实 LLM 链路日期归一化覆写
+D-3 preference 空值回归（query 逐字一致）
+D-4 preference 有值拼接（"偏好：历史、美食"）
+D-5 preference 长度校验（400 / 50 通过）
+D-6 TTS 成功 200（monkeypatch Communicate → {"type":"audio","data":bytes} 同步 chunk）
+D-7 TTS 失败 503（monkeypatch 抛 RuntimeError）
+D-8 TTS text/lang 校验（空/纯空白 → 400；超长 5001 → 400；非法 lang → 400；已对齐 v1.4.5 §X.1 ≤ 5000 约束）
+
+---

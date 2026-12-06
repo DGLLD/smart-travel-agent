@@ -5,3 +5,5 @@
 #   pip install torch==2.11.0+cpu --index-url https://download.pytorch.org/whl/cpu
 faiss-cpu==1.16.0
 FlagEmbedding==1.4.2
+# S8：免费 TTS 实现（edge-tts 单实现，仅 guide_cn 音频，§4 / §X.1）
+edge-tts==7.4.2
