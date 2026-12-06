@@ -1,4 +1,4 @@
-# 舟游 · 智慧旅行规划系统 —— AI 协作契约（spec v1.4.5）
+# 舟游 · 智慧旅行规划系统 —— AI 协作契约（spec v1.4.6）
 
 > 本文件是所有 AI 任务的最高行为准则。任何任务指令与本文件冲突时，以本文件为准。
 > AI 在开工前必须确认已阅读本文件；产出与本文件冲突的部分视为返工。
@@ -14,6 +14,7 @@
 > - v1.4.2 → v1.4.3：§3.3 新增 estimated 唯一来源条款（E5 回放根因修复的契约面）+ §6 里程碑表新增 S7.6 行（estimated 唯一来源接线 / llm_gateway prompt 补住宿公式 / retrieve broken 去粘滞化）。其余章节未动。
 > - v1.4.3 → v1.4.4：S8 前端升级范围定稿——①§6 S8 行改写为六项范围 + 逐项验收清单（导览打字机 / TTS 免费实现 / 遗留①进度行乱码 / 遗留②Mock 日期 / preference 检索激活 / 水墨皮肤），删除"约 2 个会话"时限承诺；②§3.1 导览行补打字机实现语义（前端逐字渲染、后端保持单帧全文、契约不变）与双语同页渲染约定；③§X 新增 §X.1 TTS 音频接口契约（成功/失败响应形态写死）；④§3.2 preference 字段部分激活（自由文本可选，拼入检索 query）+ §X 参数表与语义约束 3 同步；⑤§4 新增 TTS 技术栈一条 + §4 前端行补水墨风与旧项目借鉴红线。
 > - v1.4.4 → v1.4.5：§X.1 TTS 接口契约扩展（对齐 S8 实际落地）——①参数表新增 `lang`（zh/en 可选，缺省 zh，非法值 → 400）；②`text` 上限 1000 → 5000（中英导览全文均可传，1000 上限会拒 2500+ 字英文导览）；③"前端仅传 guide_cn"改为"前端传 guide_cn/guide_en 导览全文"；④§6 S8 行 ② 改为中英双语 TTS，验收②同步补"中英均可完整播放 + 暂停/继续（缓存命中不重复合成）"；⑤§4 TTS 行补双语两路与音色映射。其余章节未动。
+> - v1.4.5 → v1.4.6：§6 里程碑表新增 S8.5 行（FAST 档千问接入，§4 v1.4.2 预留条款落地立项）；§4 千问预留条款补记 S8.5 编号引用。其余章节未动。
 
 ---
 
@@ -118,7 +119,7 @@
 
 - **后端**：Flask（threaded=True），LangGraph 状态机（卡住则降级为手写循环+分支，节点保持纯函数，校验引擎零改动）。
 - **校验**：纯 Python 规则函数，pytest 单测。
-- **LLM 接入**：统一走 LLM 封装层（S2 产出），FAST/STRONG 双档路由，任何失败自动降级 Mock，上层节点不感知。RealClient 须对 LLM 文本输出做 JSON 容错解析（剥离 markdown 围栏、解析失败重试 1 次、再失败走既有降级链），解析层位于 RealClient 内部，降级链零改动。该条款自 S5 里程碑落地。FAST/STRONG 双档的模型名须与简历「千问/DeepSeek」措辞可对齐——FAST 档接千问系免费档或双档均为 DeepSeek，二选一由人工在 S7 派活时定，定后写入 `.env.example` 注释（v1.4 新增）。**裁决结果（v1.4.2 补记）：维持双档 DeepSeek——FAST=deepseek-chat、STRONG=deepseek-reasoner（.env 实配原文确认），不引入新供应商；FAST 预留千问接入（走 OpenAI 兼容端点，改配置即切，接入时点为 S7 收尾可选或 S9 前独立小任务）。**
+- **LLM 接入**：统一走 LLM 封装层（S2 产出），FAST/STRONG 双档路由，任何失败自动降级 Mock，上层节点不感知。RealClient 须对 LLM 文本输出做 JSON 容错解析（剥离 markdown 围栏、解析失败重试 1 次、再失败走既有降级链），解析层位于 RealClient 内部，降级链零改动。该条款自 S5 里程碑落地。FAST/STRONG 双档的模型名须与简历「千问/DeepSeek」措辞可对齐——FAST 档接千问系免费档或双档均为 DeepSeek，二选一由人工在 S7 派活时定，定后写入 `.env.example` 注释（v1.4 新增）。**裁决结果（v1.4.2 补记）：维持双档 DeepSeek——FAST=deepseek-chat、STRONG=deepseek-reasoner（.env 实配原文确认），不引入新供应商；FAST 预留千问接入（走 OpenAI 兼容端点，改配置即切，接入时点为 S7 收尾可选或 S9 前独立小任务——已于 v1.4.6 立项为 S8.5，验收标准见 §6 该行）。**
 - **TTS**（v1.4.4 新增，v1.4.5 扩为双语）：edge-tts 免费实现，中英各一路（`lang=zh` → zh-CN-XiaoxiaoNeural / `lang=en` → en-US-AriaNeural，接口契约见 §X.1），单实现不做备用降级链（S8 起）；调用失败时导览区静态提示，不阻塞主链路；§5 禁付费 API 对 TTS 同样生效。
 - **前端**：原生 HTML + JS + EventSource，水墨风。允许参考/移植开源模板的布局与样式，但 **SSE 事件处理代码必须按 §3.1 契约自写**；借鉴旧项目仅限 CSS/SVG 视觉层，禁止搬运任何 JS 逻辑（v1.4.4 补记红线）。
 - **资讯区**（可选增强）：实时旅游资讯为锦上添花功能；降级策略——无资讯时该区域显示静态提示文案，**不得阻塞主链路**。
@@ -149,6 +150,7 @@
 | S7.5 | **FAISS + BGE-M3 检索增量**（§5"向量库"例外里程碑，依赖安装须先列清单经人工放行：faiss-cpu、torch CPU 版、BGE-M3、bge-reranker-base；`retrieve()` 内部换向量引擎，初检 FAISS+BGE-M3，精排 bge-reranker-base——**Reranker 选型写死，面试可答**） | ① `retrieve()` 签名不变、调用方（scan / eval_recall）零改动；② BGE-M3 / bge-reranker 加载失败或推理耗时不可接受 → 整体降级回 BM25+现有 rerank 版，签名不变、双版对比表照出；③ `data/destinations.json` schema 增 `source_url` / `fetched_at` 元数据字段（可先填空值）；④ 同一 GT 产出 **BM25 vs 向量双版 Recall@5 对比表** | **Recall@5 双版对比表** |
 | S7.6 | estimated 唯一来源接线（§3.3 v1.4.3 条款落地）+ llm_gateway prompt 补住宿公式（`ceil(people/2)`，E5 回放根因）+ retrieve broken 去粘滞化（单次超时后允许进程内恢复，修法按 §0 第 2 条先方案后写入） | pytest 全绿且 110 基线不破（含 estimated 唯一来源一致性同步用例，§3.3 末行同步单测条款要求）；curl 实测 done 帧 estimated 与校验引擎按 §3.3 口径累加值逐字一致；连续两次 retrieve 超时后第三次可恢复向量检索 | — |
 | S8 | 前端升级，六项范围（v1.4.4 定稿，②经 v1.4.5 扩为双语，不设时限承诺）：**① 导览打字机**（前端逐字渲染实现，后端保持单帧全文，契约零改动，§3.1）；**② TTS 免费实现**（edge-tts 单实现，中英双语：`guide_cn`/`guide_en` 全文分别生成音频，§X.1 接口 v1.4.5，失败静态提示不阻塞）；**③ 遗留①修复**：进度行多条 msg 叠加乱码（纯前端渲染逻辑，不改帧格式）；**④ 遗留②修复**：行程日期改为以请求当日为起点排 days 天（当日 ~ 当日+days-1，Mock 与真实 LLM 链路统一适用，§X 语义约束 1）；**⑤ 偏好输入框激活检索**（表单可选自由文本 → `preference` 参数拼入 retrieve query，空值回归现有行为逐字一致，§3.2/§X v1.4.4 条款）；**⑥ 水墨皮肤**（设计 token 以派活指令为唯一依据；单页一套皮肤盖住整页，禁止第二个 html 页面；只搬 CSS/SVG 视觉层，禁止搬任何 JS 逻辑） | 验收清单（逐项人工实测，缺一即打回）：① F12 Network 可见 guide_cn/guide_en 帧，页面导览打字机逐字渲染可演示；② TTS 音频中英均可完整播放（guide_cn/guide_en），播放中可暂停/继续（前端缓存命中不重复合成），断网/失败时导览区静态提示且导览渲染与 done 不阻塞；③ 连续多条 processing 后进度行无叠加乱码；④ curl done 帧行程日期为请求当日（如当日请求 days=5 → 当日 ~ 当日+4，Mock 与真实链路均须满足）；⑤ 同一城市分别带/不带 preference 各跑一次真实链路，检索池或行程景点组合差异可演示，且空参数回归与现有行为逐字一致；⑥ 水墨皮肤整页生效（表单区/结果区/导览区同一套设计变量），无第二个 html 页面；⑦ pytest 全绿且 115 基线不破（新增用例清单由 Trae 方案给出，按 §0 第 2 条先方案后写入） | — |
+| S8.5 | **FAST 档千问接入**（§4 v1.4.2 预留条款落地）：.env/.env.example 增 DashScope 兼容端点 base_url、FAST 档 model、api_key 键名（Key 走 .env 不入库）；FAST 档切千问模型型号（选型+理由先方案后写入）；STRONG 档逐字不动（deepseek-reasoner）；不做动态 A/B、不做自动降级链、不加新配置层级；前置实测 DashScope 兼容端点 JSON 输出行为与 deepseek-chat 一致（不一致只允许在 RealClient 解析兼容层修，禁止动编排层）；切换后真实 SSE 冒烟一次 | 前置 JSON 行为对比结论留痕；SSE 冒烟帧序完整（逐字对照 §3.1 事件表与帧序铁律），证据 s85_*.txt 入库；pytest 全绿且不破 S8 后全量基线 N（N 于开工前由人工本机全量实跑记录，Trae 沙箱跑不全不作数）；.env.example 更新且 .env 不入库 | — |
 | S9 | **评测收口**（Recall@5 双版数字 + 流式延迟 + 检出率，写入 docs/evaluation/，不可移动！） | README 引用实测数字；GT 样本扩容至 30+（杭州/苏州补齐，S6 22 条为基线） | **Recall@5 / 流式延迟 ms / 检出率** |
 | S10 | Docker 打包 + README + 演示视频 | 一键起，视频含 SSE 事件流演示 | — |
 | S11（可选） | 数据扩容：34 → 200+ 条公开数据（source_url/fetched_at 实填，来源可信层落地） | 时间富余才做，不硬排；不做不扣分 | — |
