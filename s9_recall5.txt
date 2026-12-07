@@ -1,0 +1,637 @@
+﻿python : [destination_db][E7] pid=44700 ppid=7936
+ _ensure_reranker_loaded enter broken=False reran
+ker_loaded=False
+所在位置 行:2 字符: 1
++ python eval_recall.py --mode both 2>&1 | Out-Fi
+le -Encoding utf8 s9_r ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([de 
+   stination_db...er_loaded=False:String) [], R  
+  emoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[destination_db] pid=44700 acquired _RERANKER_LOC
+K, starting init...
+========================================================================
+S9 Recall@5 评测（GT 扩容 31 条）
+知识库已加载 5 个城市
+GT query 总数：31
+模式：both
+
+进程默认值：_VECTOR_PREFERRED=True, _VECTOR_BROKEN=False, _RERANKER_PREFERRED=True, _RERANKER_BROKEN=False
+========================================================================
+
+Loading weights:   0%|          | 0/201 [00:00<?,
+ ?it/s]
+Loading weights:   5%|▍         | 10/201 [00:00<0
+0:02, 93.84it/s]
+Loading weights:  14%|█▍        | 29/201 [00:00<0
+0:01, 140.98it/s]
+Loading weights:  25%|██▍       | 50/201 [00:00<0
+0:00, 165.86it/s]
+Loading weights:  33%|███▎      | 67/201 [00:00<0
+0:01, 133.89it/s]
+Loading weights: 100%|██████████| 201/201 [00:00<
+00:00, 359.15it/s]
+[destination_db] bge-reranker-base 加载成功 耗时=7.17s
+[destination_db] pid=44700 reranker init complete
+, releasing _RERANKER_LOCK
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+
+========================================================================
+【BM25 降级路径】
+========================================================================
+
+📌 成都 （6 条 query）
+   初检 Recall@5 = 0.917  |  重排 Recall@5 = 1.000  |  差值 = +0.083
+   ├─ [2/2→2/2] 3天亲子游，适合带小朋友
+   │   期望: ['成都大熊猫繁育研究基地', '都江堰景区']
+   │   初检 top5: ['宽窄巷子历史文化区', '都江堰景区', '成都大熊猫繁育研究基地', '青城山', '锦里古街']
+   │   重排 top5: ['成都大熊猫繁育研究基地', '宽窄巷子历史文化区', '都江堰景区', '青城山', '武侯祠博物馆']
+   ├─ [3/3→3/3] 想吃美食，逛逛小吃街
+   │   期望: ['宽窄巷子历史文化区', '春熙路', '锦里古街']
+   │   初检 top5: ['锦里古街', '春熙路', '宽窄巷子历史文化区', '成都大熊猫繁育研究基地', '武侯祠博物馆']
+   │   重排 top5: ['锦里古街', '春熙路', '宽窄巷子历史文化区', '都江堰景区', '杜甫草堂']
+   ├─ [2/2→2/2] 想看历史文物，博物馆
+   │   期望: ['杜甫草堂', '武侯祠博物馆']
+   │   初检 top5: ['武侯祠博物馆', '宽窄巷子历史文化区', '杜甫草堂', '锦里古街', '成都大熊猫繁育研究基地']
+   │   重排 top5: ['武侯祠博物馆', '杜甫草堂', '宽窄巷子历史文化区', '锦里古街', '青城山']
+   ├─ [2/2→2/2] 3天自然山水，徒步登山
+   │   期望: ['都江堰景区', '青城山']
+   │   初检 top5: ['青城山', '都江堰景区', '春熙路', '成都大熊猫繁育研究基地', '宽窄巷子历史文化区']
+   │   重排 top5: ['青城山', '都江堰景区', '宽窄巷子历史文化区', '武侯祠博物馆', '春熙路']
+   ├─ [1/2→2/2] 短半天，快速逛
+   │   期望: ['春熙路', '锦里古街']
+   │   初检 top5: ['都江堰景区', '青城山', '成都大熊猫繁育研究基地', '宽窄巷子历史文化区', '锦里古街']
+   │   重排 top5: ['都江堰景区', '春熙路', '青城山', '锦里古街', '宽窄巷子历史文化区']
+   ├─ [2/2→2/2] 茶馆古街，慢生活打卡
+   │   期望: ['宽窄巷子历史文化区', '锦里古街']
+   │   初检 top5: ['锦里古街', '武侯祠博物馆', '成都大熊猫繁育研究基地', '宽窄巷子历史文化区', '杜甫草堂']
+   │   重排 top5: ['锦里古街', '春熙路', '武侯祠博物馆', '宽窄巷子历史文化区', '杜甫草堂']
+
+📌 北京 （6 条 query）
+   初检 Recall@5 = 0.856  |  重排 Recall@5 = 0.911  |  差值 = +0.056
+   ├─ [2/3→3/3] 第一次来北京，经典必看
+   │   期望: ['八达岭长城', '故宫博物院', '颐和园']
+   │   初检 top5: ['王府井步行街', '恭王府', '八达岭长城', '圆明园遗址公园', '故宫博物院']
+   │   重排 top5: ['八达岭长城', '恭王府', '颐和园', '故宫博物院', '天坛公园']
+   ├─ [2/3→3/3] 历史文化，博物馆文物
+   │   期望: ['天坛公园', '恭王府', '故宫博物院']
+   │   初检 top5: ['故宫博物院', '颐和园', '王府井步行街', '天坛公园', '八达岭长城']
+   │   重排 top5: ['故宫博物院', '颐和园', '八达岭长城', '恭王府', '天坛公园']
+   ├─ [4/5→4/5] 5天深度游，不赶路
+   │   期望: ['八达岭长城', '圆明园遗址公园', '天坛公园', '故宫博物院', '颐和园']
+   │   初检 top5: ['天坛公园', '圆明园遗址公园', '颐和园', '恭王府', '故宫博物院']
+   │   重排 top5: ['天坛公园', '圆明园遗址公园', '恭王府', '八达岭长城', '颐和园']
+   ├─ [3/3→2/3] 带小孩，亲子教育
+   │   期望: ['八达岭长城', '故宫博物院', '颐和园']
+   │   初检 top5: ['恭王府', '故宫博物院', '天坛公园', '颐和园', '八达岭长城']
+   │   重排 top5: ['颐和园', '恭王府', '天坛公园', '故宫博物院', '王府井步行街']
+   ├─ [2/2→2/2] 购物商圈 + 王府古建文化
+   │   期望: ['恭王府', '王府井步行街']
+   │   初检 top5: ['王府井步行街', '恭王府', '故宫博物院', '天坛公园', '颐和园']
+   │   重排 top5: ['王府井步行街', '恭王府', '故宫博物院', '颐和园', '天坛公园']
+   ├─ [2/2→2/2] 皇家园林遗址，颐和园 + 圆明园
+   │   期望: ['圆明园遗址公园', '颐和园']
+   │   初检 top5: ['圆明园遗址公园', '颐和园', '天坛公园', '故宫博物院', '八达岭长城']
+   │   重排 top5: ['圆明园遗址公园', '颐和园', '故宫博物院', '天坛公园', '八达岭长城']
+
+📌 西安 （6 条 query）
+   初检 Recall@5 = 0.944  |  重排 Recall@5 = 0.944  |  差值 = +0.000
+   ├─ [1/1→1/1] 必看兵马俑
+   │   期望: ['秦始皇兵马俑博物馆']
+   │   初检 top5: ['秦始皇兵马俑博物馆', '大雁塔', '西安城墙', '华清宫', '钟鼓楼']
+   │   重排 top5: ['秦始皇兵马俑博物馆', '西安城墙', '大明宫国家遗址公园', '钟鼓楼', '大雁塔']
+   ├─ [2/3→2/3] 3天古都游，历史文化
+   │   期望: ['大雁塔', '秦始皇兵马俑博物馆', '西安城墙']
+   │   初检 top5: ['华清宫', '西安城墙', '回民街', '大雁塔', '钟鼓楼']
+   │   重排 top5: ['西安城墙', '大雁塔', '华清宫', '钟鼓楼', '大明宫国家遗址公园']
+   ├─ [2/2→2/2] 美食为主，吃回民街
+   │   期望: ['回民街', '钟鼓楼']
+   │   初检 top5: ['回民街', '华清宫', '大雁塔', '大明宫国家遗址公园', '钟鼓楼']
+   │   重排 top5: ['回民街', '钟鼓楼', '华清宫', '大明宫国家遗址公园', '大雁塔']
+   ├─ [1/1→1/1] 温泉度假休闲
+   │   期望: ['华清宫']
+   │   初检 top5: ['华清宫', '秦始皇兵马俑博物馆', '大雁塔', '西安城墙', '钟鼓楼']
+   │   重排 top5: ['华清宫', '回民街', '大明宫国家遗址公园', '西安城墙', '大雁塔']
+   ├─ [1/1→1/1] 徒步古城墙
+   │   期望: ['西安城墙']
+   │   初检 top5: ['西安城墙', '钟鼓楼', '大明宫国家遗址公园', '秦始皇兵马俑博物馆', '大雁塔']
+   │   重排 top5: ['西安城墙', '钟鼓楼', '大雁塔', '秦始皇兵马俑博物馆', '大明宫国家遗址公园']
+   ├─ [1/1→1/1] 大明宫国家遗址，看大唐盛世
+   │   期望: ['大明宫国家遗址公园']
+   │   初检 top5: ['大明宫国家遗址公园', '华清宫', '大雁塔', '西安城墙', '钟鼓楼']
+   │   重排 top5: ['大明宫国家遗址公园', '西安城墙', '华清宫', '大雁塔', '秦始皇兵马俑博物馆']
+
+📌 杭州 （7 条 query）
+   初检 Recall@5 = 1.000  |  重排 Recall@5 = 1.000  |  差值 = +0.000
+   ├─ [2/2→2/2] 西湖必看，经典景点
+   │   期望: ['灵隐飞来峰景区', '西湖景区']
+   │   初检 top5: ['西湖景区', '千岛湖景区', '灵隐飞来峰景区', '西溪国家湿地公园', '天目山']
+   │   重排 top5: ['西湖景区', '灵隐飞来峰景区', '千岛湖景区', '天目山', '杭州博物馆']
+   ├─ [2/2→2/2] 自然山水，徒步登山
+   │   期望: ['千岛湖景区', '天目山']
+   │   初检 top5: ['天目山', '千岛湖景区', '西湖景区', '杭州博物馆', '西溪国家湿地公园']
+   │   重排 top5: ['天目山', '千岛湖景区', '西湖景区', '西溪国家湿地公园', '灵隐飞来峰景区']
+   ├─ [2/2→2/2] 历史文化，博物馆园林
+   │   期望: ['杭州博物馆', '灵隐飞来峰景区']
+   │   初检 top5: ['杭州博物馆', '西溪国家湿地公园', '西湖景区', '天目山', '灵隐飞来峰景区']
+   │   重排 top5: ['杭州博物馆', '灵隐飞来峰景区', '天目山', '西湖景区', '西溪国家湿地公园']
+   ├─ [2/2→2/2] 亲子家庭游，湿地公园
+   │   期望: ['西湖景区', '西溪国家湿地公园']
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Fal
+se model_loaded=False
+[destination_db] pid=44700 acquired _VECTOR_LOCK,
+ starting init...
+[destination_db] FAISS 索引读盘完成: 34 条 dim=1024 耗时=0
+.0020s
+   │   初检 top5: ['西溪国家湿地公园', '千岛湖景区', '杭州博物馆', '西湖景区', '灵隐飞来峰景区']
+   │   重排 top5: ['西溪国家湿地公园', '千岛湖景区', '西湖景区', '天目山', '灵隐飞来峰景区']
+   ├─ [1/1→1/1] 西湖十景，经典必玩
+   │   期望: ['西湖景区']
+   │   初检 top5: ['西湖景区', '千岛湖景区', '灵隐飞来峰景区', '西溪国家湿地公园', '天目山']
+   │   重排 top5: ['西湖景区', '灵隐飞来峰景区', '千岛湖景区', '天目山', '西溪国家湿地公园']
+   ├─ [1/1→1/1] 灵隐飞来峰佛教石刻
+   │   期望: ['灵隐飞来峰景区']
+   │   初检 top5: ['灵隐飞来峰景区', '天目山', '杭州博物馆', '西湖景区', '西溪国家湿地公园']
+   │   重排 top5: ['灵隐飞来峰景区', '天目山', '杭州博物馆', '西湖景区', '西溪国家湿地公园']
+   ├─ [1/1→1/1] 西溪湿地芦苇荡泛舟
+   │   期望: ['西溪国家湿地公园']
+   │   初检 top5: ['西溪国家湿地公园', '西湖景区', '杭州博物馆', '灵隐飞来峰景区', '天目山']
+   │   重排 top5: ['西溪国家湿地公园', '西湖景区', '天目山', '千岛湖景区', '灵隐飞来峰景区']
+
+📌 苏州 （6 条 query）
+   初检 Recall@5 = 1.000  |  重排 Recall@5 = 1.000  |  差值 = +0.000
+   ├─ [3/3→3/3] 园林必看，世界文化遗产
+   │   期望: ['拙政园', '狮子林', '留园']
+   │   初检 top5: ['拙政园', '狮子林', '留园', '苏州博物馆', '周庄古镇']
+   │   重排 top5: ['拙政园', '狮子林', '留园', '苏州博物馆', '周庄古镇']
+   ├─ [1/1→1/1] 水乡古镇一日游
+   │   期望: ['周庄古镇']
+   │   初检 top5: ['周庄古镇', '拙政园', '留园', '苏州博物馆', '狮子林']
+   │   重排 top5: ['周庄古镇', '拙政园', '留园', '狮子林', '苏州博物馆']
+   ├─ [2/2→2/2] 博物馆 + 历史文化
+   │   期望: ['苏州博物馆', '虎丘风景名胜区']
+   │   初检 top5: ['苏州博物馆', '周庄古镇', '留园', '虎丘风景名胜区', '拙政园']
+   │   重排 top5: ['苏州博物馆', '拙政园', '留园', '狮子林', '虎丘风景名胜区']
+   ├─ [2/2→2/2] 留园冠云峰 + 拙政园
+   │   期望: ['拙政园', '留园']
+   │   初检 top5: ['拙政园', '留园', '狮子林', '苏州博物馆', '虎丘风景名胜区']
+   │   重排 top5: ['拙政园', '留园', '狮子林', '苏州博物馆', '虎丘风景名胜区']
+   ├─ [1/1→1/1] 狮子林假山迷宫
+   │   期望: ['狮子林']
+   │   初检 top5: ['狮子林', '拙政园', '留园', '苏州博物馆', '虎丘风景名胜区']
+   │   重排 top5: ['狮子林', '拙政园', '留园', '苏州博物馆', '周庄古镇']
+   ├─ [2/2→2/2] 虎丘斜塔 + 周庄水乡
+   │   期望: ['周庄古镇', '虎丘风景名胜区']
+   │   初检 top5: ['虎丘风景名胜区', '周庄古镇', '拙政园', '苏州博物馆', '留园']
+   │   重排 top5: ['虎丘风景名胜区', '周庄古镇', '拙政园', '留园', '狮子林']
+
+📊 整体：初检 Recall@5 = 0.943  |  重排 Recall@5 = 0.971  |  差值 = +0.028
+
+Loading weights:   0%|          | 0/391 [00:00<?,
+ ?it/s]
+Loading weights: 100%|██████████| 391/391 [00:00<
+00:00, 9592.17it/s]
+[destination_db] BGE-M3 init + warmup dim=1024 耗时
+=14.22s
+[destination_db] pid=44700 init complete, releasi
+ng _VECTOR_LOCK
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+vector_loaded enter broken=False index_loaded=Tru
+e model_loaded=True
+[destination_db][E7] pid=44700 ppid=7936 _ensure_
+reranker_loaded enter broken=False reranker_loade
+d=True
+
+========================================================================
+【向量引擎（在役）】
+========================================================================
+
+📌 成都 （6 条 query）
+   初检 Recall@5 = 0.611  |  重排 Recall@5 = 1.000  |  差值 = +0.389
+   ├─ [2/2→2/2] 3天亲子游，适合带小朋友
+   │   期望: ['成都大熊猫繁育研究基地', '都江堰景区']
+   │   初检 top5: ['宽窄巷子历史文化区', '都江堰景区', '武侯祠博物馆', '成都大熊猫繁育研究基地', '锦里古街']
+   │   重排 top5: ['成都大熊猫繁育研究基地', '都江堰景区', '宽窄巷子历史文化区', '青城山', '武侯祠博物馆']
+   ├─ [2/3→3/3] 想吃美食，逛逛小吃街
+   │   期望: ['宽窄巷子历史文化区', '春熙路', '锦里古街']
+   │   初检 top5: ['青城山', '锦里古街', '武侯祠博物馆', '成都大熊猫繁育研究基地', '宽窄巷子历史文化区']
+   │   重排 top5: ['锦里古街', '春熙路', '宽窄巷子历史文化区', '青城山', '都江堰景区']
+   ├─ [1/2→2/2] 想看历史文物，博物馆
+   │   期望: ['杜甫草堂', '武侯祠博物馆']
+   │   初检 top5: ['武侯祠博物馆', '宽窄巷子历史文化区', '成都大熊猫繁育研究基地', '都江堰景区', '锦里古街']
+   │   重排 top5: ['武侯祠博物馆', '杜甫草堂', '锦里古街', '宽窄巷子历史文化区', '都江堰景区']
+   ├─ [2/2→2/2] 3天自然山水，徒步登山
+   │   期望: ['都江堰景区', '青城山']
+   │   初检 top5: ['青城山', '宽窄巷子历史文化区', '都江堰景区', '成都大熊猫繁育研究基地', '武侯祠博物馆']
+   │   重排 top5: ['青城山', '都江堰景区', '宽窄巷子历史文化区', '武侯祠博物馆', '春熙路']
+   ├─ [0/2→2/2] 短半天，快速逛
+   │   期望: ['春熙路', '锦里古街']
+   │   初检 top5: ['青城山', '成都大熊猫繁育研究基地', '武侯祠博物馆', '宽窄巷子历史文化区', '都江堰景区']
+   │   重排 top5: ['春熙路', '锦里古街', '宽窄巷子历史文化区', '武侯祠博物馆', '青城山']
+   ├─ [1/2→2/2] 茶馆古街，慢生活打卡
+   │   期望: ['宽窄巷子历史文化区', '锦里古街']
+   │   初检 top5: ['武侯祠博物馆', '锦里古街', '青城山', '成都大熊猫繁育研究基地', '杜甫草堂']
+   │   重排 top5: ['锦里古街', '春熙路', '武侯祠博物馆', '杜甫草堂', '宽窄巷子历史文化区']
+
+📌 北京 （6 条 query）
+   初检 Recall@5 = 0.767  |  重排 Recall@5 = 0.911  |  差值 = +0.144
+   ├─ [1/3→3/3] 第一次来北京，经典必看
+   │   期望: ['八达岭长城', '故宫博物院', '颐和园']
+   │   初检 top5: ['故宫博物院', '恭王府', '王府井步行街', '天坛公园', '圆明园遗址公园']
+   │   重排 top5: ['八达岭长城', '恭王府', '故宫博物院', '颐和园', '天坛公园']
+   ├─ [3/3→3/3] 历史文化，博物馆文物
+   │   期望: ['天坛公园', '恭王府', '故宫博物院']
+   │   初检 top5: ['故宫博物院', '天坛公园', '八达岭长城', '颐和园', '恭王府']
+   │   重排 top5: ['故宫博物院', '颐和园', '八达岭长城', '天坛公园', '恭王府']
+   ├─ [3/5→4/5] 5天深度游，不赶路
+   │   期望: ['八达岭长城', '圆明园遗址公园', '天坛公园', '故宫博物院', '颐和园']
+   │   初检 top5: ['天坛公园', '圆明园遗址公园', '恭王府', '故宫博物院', '王府井步行街']
+   │   重排 top5: ['圆明园遗址公园', '天坛公园', '恭王府', '八达岭长城', '颐和园']
+   ├─ [2/3→2/3] 带小孩，亲子教育
+   │   期望: ['八达岭长城', '故宫博物院', '颐和园']
+   │   初检 top5: ['颐和园', '恭王府', '圆明园遗址公园', '天坛公园', '故宫博物院']
+   │   重排 top5: ['颐和园', '恭王府', '圆明园遗址公园', '天坛公园', '故宫博物院']
+   ├─ [2/2→2/2] 购物商圈 + 王府古建文化
+   │   期望: ['恭王府', '王府井步行街']
+   │   初检 top5: ['故宫博物院', '王府井步行街', '恭王府', '八达岭长城', '天坛公园']
+   │   重排 top5: ['王府井步行街', '恭王府', '故宫博物院', '八达岭长城', '颐和园']
+   ├─ [2/2→2/2] 皇家园林遗址，颐和园 + 圆明园
+   │   期望: ['圆明园遗址公园', '颐和园']
+   │   初检 top5: ['天坛公园', '颐和园', '圆明园遗址公园', '故宫博物院', '王府井步行街']
+   │   重排 top5: ['颐和园', '圆明园遗址公园', '故宫博物院', '天坛公园', '八达岭长城']
+
+📌 西安 （6 条 query）
+   初检 Recall@5 = 1.000  |  重排 Recall@5 = 1.000  |  差值 = +0.000
+   ├─ [1/1→1/1] 必看兵马俑
+   │   期望: ['秦始皇兵马俑博物馆']
+   │   初检 top5: ['秦始皇兵马俑博物馆', '钟鼓楼', '大雁塔', '西安城墙', '大明宫国家遗址公园']
+   │   重排 top5: ['秦始皇兵马俑博物馆', '西安城墙', '大明宫国家遗址公园', '钟鼓楼', '大雁塔']
+   ├─ [3/3→3/3] 3天古都游，历史文化
+   │   期望: ['大雁塔', '秦始皇兵马俑博物馆', '西安城墙']
+   │   初检 top5: ['西安城墙', '秦始皇兵马俑博物馆', '大雁塔', '大明宫国家遗址公园', '钟鼓楼']
+   │   重排 top5: ['西安城墙', '大雁塔', '钟鼓楼', '大明宫国家遗址公园', '秦始皇兵马俑博物馆']
+   ├─ [2/2→2/2] 美食为主，吃回民街
+   │   期望: ['回民街', '钟鼓楼']
+   │   初检 top5: ['回民街', '西安城墙', '钟鼓楼', '秦始皇兵马俑博物馆', '大雁塔']
+   │   重排 top5: ['回民街', '钟鼓楼', '西安城墙', '华清宫', '大明宫国家遗址公园']
+   ├─ [1/1→1/1] 温泉度假休闲
+   │   期望: ['华清宫']
+   │   初检 top5: ['秦始皇兵马俑博物馆', '钟鼓楼', '回民街', '大雁塔', '华清宫']
+   │   重排 top5: ['华清宫', '回民街', '大明宫国家遗址公园', '大雁塔', '西安城墙']
+   ├─ [1/1→1/1] 徒步古城墙
+   │   期望: ['西安城墙']
+   │   初检 top5: ['西安城墙', '大雁塔', '大明宫国家遗址公园', '秦始皇兵马俑博物馆', '钟鼓楼']
+   │   重排 top5: ['西安城墙', '大雁塔', '钟鼓楼', '秦始皇兵马俑博物馆', '大明宫国家遗址公园']
+   ├─ [1/1→1/1] 大明宫国家遗址，看大唐盛世
+   │   期望: ['大明宫国家遗址公园']
+   │   初检 top5: ['大明宫国家遗址公园', '华清宫', '大雁塔', '钟鼓楼', '秦始皇兵马俑博物馆']
+   │   重排 top5: ['大明宫国家遗址公园', '大雁塔', '华清宫', '西安城墙', '秦始皇兵马俑博物馆']
+
+📌 杭州 （7 条 query）
+   初检 Recall@5 = 1.000  |  重排 Recall@5 = 1.000  |  差值 = +0.000
+   ├─ [2/2→2/2] 西湖必看，经典景点
+   │   期望: ['灵隐飞来峰景区', '西湖景区']
+   │   初检 top5: ['西湖景区', '灵隐飞来峰景区', '西溪国家湿地公园', '杭州博物馆', '千岛湖景区']
+   │   重排 top5: ['西湖景区', '灵隐飞来峰景区', '千岛湖景区', '杭州博物馆', '西溪国家湿地公园']
+   ├─ [2/2→2/2] 自然山水，徒步登山
+   │   期望: ['千岛湖景区', '天目山']
+   │   初检 top5: ['天目山', '灵隐飞来峰景区', '杭州博物馆', '千岛湖景区', '西湖景区']
+   │   重排 top5: ['天目山', '西湖景区', '灵隐飞来峰景区', '千岛湖景区', '西溪国家湿地公园']
+   ├─ [2/2→2/2] 历史文化，博物馆园林
+   │   期望: ['杭州博物馆', '灵隐飞来峰景区']
+   │   初检 top5: ['西溪国家湿地公园', '杭州博物馆', '灵隐飞来峰景区', '西湖景区', '千岛湖景区']
+   │   重排 top5: ['杭州博物馆', '灵隐飞来峰景区', '西溪国家湿地公园', '西湖景区', '天目山']
+   ├─ [2/2→2/2] 亲子家庭游，湿地公园
+   │   期望: ['西湖景区', '西溪国家湿地公园']
+   │   初检 top5: ['西溪国家湿地公园', '灵隐飞来峰景区', '天目山', '西湖景区', '杭州博物馆']
+   │   重排 top5: ['西溪国家湿地公园', '西湖景区', '天目山', '千岛湖景区', '灵隐飞来峰景区']
+   ├─ [1/1→1/1] 西湖十景，经典必玩
+   │   期望: ['西湖景区']
+   │   初检 top5: ['西湖景区', '灵隐飞来峰景区', '西溪国家湿地公园', '杭州博物馆', '千岛湖景区']
+   │   重排 top5: ['灵隐飞来峰景区', '西湖景区', '千岛湖景区', '天目山', '西溪国家湿地公园']
+   ├─ [1/1→1/1] 灵隐飞来峰佛教石刻
+   │   期望: ['灵隐飞来峰景区']
+   │   初检 top5: ['灵隐飞来峰景区', '杭州博物馆', '千岛湖景区', '西湖景区', '西溪国家湿地公园']
+   │   重排 top5: ['灵隐飞来峰景区', '杭州博物馆', '天目山', '西湖景区', '千岛湖景区']
+   ├─ [1/1→1/1] 西溪湿地芦苇荡泛舟
+   │   期望: ['西溪国家湿地公园']
+   │   初检 top5: ['西湖景区', '西溪国家湿地公园', '灵隐飞来峰景区', '天目山', '杭州博物馆']
+   │   重排 top5: ['西溪国家湿地公园', '西湖景区', '天目山', '灵隐飞来峰景区', '千岛湖景区']
+
+📌 苏州 （6 条 query）
+   初检 Recall@5 = 1.000  |  重排 Recall@5 = 1.000  |  差值 = +0.000
+   ├─ [3/3→3/3] 园林必看，世界文化遗产
+   │   期望: ['拙政园', '狮子林', '留园']
+   │   初检 top5: ['留园', '狮子林', '拙政园', '周庄古镇', '虎丘风景名胜区']
+   │   重排 top5: ['狮子林', '拙政园', '留园', '周庄古镇', '苏州博物馆']
+   ├─ [1/1→1/1] 水乡古镇一日游
+   │   期望: ['周庄古镇']
+   │   初检 top5: ['周庄古镇', '狮子林', '虎丘风景名胜区', '留园', '苏州博物馆']
+   │   重排 top5: ['周庄古镇', '狮子林', '拙政园', '留园', '苏州博物馆']
+   ├─ [2/2→2/2] 博物馆 + 历史文化
+   │   期望: ['苏州博物馆', '虎丘风景名胜区']
+   │   初检 top5: ['苏州博物馆', '虎丘风景名胜区', '狮子林', '周庄古镇', '留园']
+   │   重排 top5: ['苏州博物馆', '拙政园', '狮子林', '留园', '虎丘风景名胜区']
+   ├─ [2/2→2/2] 留园冠云峰 + 拙政园
+   │   期望: ['拙政园', '留园']
+   │   初检 top5: ['留园', '拙政园', '周庄古镇', '虎丘风景名胜区', '狮子林']
+   │   重排 top5: ['拙政园', '留园', '狮子林', '苏州博物馆', '周庄古镇']
+   ├─ [1/1→1/1] 狮子林假山迷宫
+   │   期望: ['狮子林']
+   │   初检 top5: ['狮子林', '周庄古镇', '虎丘风景名胜区', '留园', '苏州博物馆']
+   │   重排 top5: ['狮子林', '留园', '周庄古镇', '虎丘风景名胜区', '拙政园']
+   ├─ [2/2→2/2] 虎丘斜塔 + 周庄水乡
+   │   期望: ['周庄古镇', '虎丘风景名胜区']
+   │   初检 top5: ['虎丘风景名胜区', '周庄古镇', '拙政园', '狮子林', '留园']
+   │   重排 top5: ['周庄古镇', '虎丘风景名胜区', '留园', '拙政园', '狮子林']
+
+📊 整体：初检 Recall@5 = 0.876  |  重排 Recall@5 = 0.982  |  差值 = +0.107
+
+==================================================================================
+Recall@5 双版对比（BM25 降级路径 vs 向量引擎）
+（切换机制与 milestones.md S7.5 节留痕方法一致）
+==================================================================================
+城市     |     BM25初检 |     BM25重排 |       向量初检 |       向量重排 |      向量列真实
+------------------------------------------------------------------------------
+成都     |      0.917 |      1.000 |      0.611 |      1.000 |    YES(引擎)
+北京     |      0.856 |      0.911 |      0.767 |      0.911 |    YES(引擎)
+西安     |      0.944 |      0.944 |      1.000 |      1.000 |    YES(引擎)
+杭州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+苏州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+------------------------------------------------------------------------------
+S9整体   |      0.943 |      0.971 |      0.876 |      0.982 |           
+------------------------------------------------------------------------------
+S7.5旧基线 |      0.912 |      0.945 |      0.892 |      0.945 |           
+==================================================================================

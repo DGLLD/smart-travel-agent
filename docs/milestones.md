@@ -656,3 +656,122 @@ D-8 TTS text/lang 校验（空/纯空白 → 400；超长 5001 → 400；非法 
 - **坑 3**：.env.example 写 `LLM_API_KEY_FAST=sk-占位符` 违反"真实 Key 禁止入库"红线——派活原文明确要求"等号后留空"，经验 2298813 也强调 Key 禁止任何示例真值。→ **规律：.env.example 的 API Key 键必须等号后留空，注释里只写填值指引，禁止写疑似占位符或历史值**
 
 ---
+
+## S9（D9）：评测收口——三数字入库 + GT 扩容 31 条
+
+**验收时间**：2026-12-07
+**变更范围**：eval_recall.py（改造，273 行，GT 31 条 + --mode CLI + S7.5 同款双版切换机制）+ s9_sse_timing.py（新增，314 行）+ docs/evaluation/（新建目录）+ docs/milestones.md（本节）
+**红线文件零改动**：planner.py / validator.py / llm_gateway.py / destination_db.py / requirements.txt / app.py / templates/index.html
+
+**四要素设计说明**
+
+- **解决了什么问题**：三条主线。(1) **GT 从 22 条扩容到 31 条**（成都 6 + 北京 6 + 西安 6 + 杭州 7 + 苏州 6），34/34 库内景点名全覆盖（100% 唯一景点名覆盖），全部 expected_set 精确匹配 destinations.json 库内名，覆盖度 100% 解决了 S6 基线 22 条里苏州仅 3 条、杭州仅 4 条导致单城 Recall@5 恒为 1.0 的退化无意义问题；(2) **双版 Recall@5**：扩容后 GT 上 BM25 降级路径与向量引擎各跑一次，切换机制与 milestones.md S7.5 节 test_recall5_comparison 完全一致（BM25 版 monkeypatch _VECTOR_BROKEN=True / 向量版 _ensure_vector_loaded() 懒加载后直接调用），输出 5 城分表 + S7.5 旧基线同表对照；(3) **流式延迟 + 检出率 + 全量 pytest**：真实链路 curl.exe -N 逐条计时（预热不计入），pytest validator 64 条 + 全量 123 基线，三数字逐字入库 docs/evaluation/。
+
+- **怎么实现的**：(1) eval_recall.py 新增 argparse --mode {bm25, vector, both}，BM25 版 mock.patch.object(destination_db, "_VECTOR_BROKEN", True) 包裹 _run_all_cities()（with 块自动还原），向量版直接 _ensure_vector_loaded() 后调用（进程默认值 _VECTOR_PREFERRED=True 无需 patch）；(2) 裁决 1-2 补丁消除性能翻倍：_run_all_cities() 返回值扩为 (pre_dict, post_dict, details_dict)，_print_per_city() 改为纯打印函数只消费传入数据（消除原来每版 evaluate_city 被两函数各跑一遍，rerank 次数从 124 次减半到 62 次——31 query × 2 版 = 62，bug 时翻倍 = 124），单一事实源；(3) s9_sse_timing.py：删 curl.exe -o / save_arg，脚本读 stdout 字节 + daemon 读线程阻塞 read(1) 逐字节 put 进 queue.Queue，主循环 q.get(timeout=0.5) 收字节每次醒来先查累计耗时 >300s → proc.kill() → break（Windows 上 select 不支持 pipe 已废弃），URL 中文参数 urllib.parse.quote 预编码，请求结束时 open(save, "wb") 把 all_bytes 一次性 tee 写入证据文件。
+
+- **代价是什么**：eval_recall.py 每版 rerank 次数裁决后 31 次（31 query × 1），裁决前 bug 时 62 次（evaluate_city 被两函数各跑一遍），双版合计 62 次 → 124 次。向量引擎懒加载（s9_recall5.txt L286-287 原文）：`[destination_db] BGE-M3 init + warmup dim=1024 耗时=14.22s`；reranker 懒加载（s9_recall5.txt L36 原文）：`[destination_db] bge-reranker-base 加载成功 耗时=7.17s`。向量初检 Recall@5 从 S7.5 的 0.892 降到 S9 的 0.876（GT 扩容后北京、成都各新增 1 条复杂 query 单条拉低平均值——向量初检短 query 关键词密集型不如 BM25 dense-only 模式，重排后向量 0.982 > BM25 0.971 追平反超）。
+
+- **怎么验证**：(1) Recall@5 双版对比表（s9_recall5.txt L628-637 现场原文）：BM25 整体 0.943/0.971、向量 0.876/0.982，5 城分表齐全，S7.5 旧基线 0.912/0.945/0.892/0.945 同表对照，向量列全 YES(引擎)；(2) 流式延迟（s9_sse_latency.txt L9-14）：SSE-1 首帧 45ms / done 36870ms、SSE-2 首帧 83ms / done 44929ms、SSE-3 首帧 70ms / done 32225ms，三条全 OK 帧数 7 首帧 key=init；(3) 检出率（s9_validator.txt L73）：`64 passed in 0.17s`；(4) pytest 全量（s9_pytest_full.txt L132）：`123 passed in 742.17s (0:12:22)`（S8.5 基线 123 passed / 795.23s 近似——运行时间因 reranker 缓存状态、机器负载有 ±10% 抖动，基线不破判定以 passed count 123 为准）；(5) GT 校验（一次性脚本，不入库，结论留痕）：missing []、总引用次数 62、去重后景点名 34/34=100% 覆盖；(6) 帧证据文件字节数（Get-Item 现场读盘）：s9_sse_frames_sse1.txt 5446 字节、sse2.txt 5817 字节、sse3.txt 6072 字节。
+
+**实测证据（逐条按原始 txt 文件原文）**
+
+**(1) Recall@5 双版对比表——权威原文：s9_recall5.txt 行 628-637（现场读盘）**
+
+```
+成都     |      0.917 |      1.000 |      0.611 |      1.000 |    YES(引擎)
+北京     |      0.856 |      0.911 |      0.767 |      0.911 |    YES(引擎)
+西安     |      0.944 |      0.944 |      1.000 |      1.000 |    YES(引擎)
+杭州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+苏州     |      1.000 |      1.000 |      1.000 |      1.000 |    YES(引擎)
+------------------------------------------------------------------------------
+S9整体   |      0.943 |      0.971 |      0.876 |      0.982 |           
+------------------------------------------------------------------------------
+S7.5旧基线 |      0.912 |      0.945 |      0.892 |      0.945 |           
+==================================================================================
+```
+
+→ 重排序差异说明：BM25 重排 0.971 vs S7.5 旧基线 0.945（+0.026）系 GT 扩容后北京、成都各新增 1 条 query，重排后 recall 提升；向量重排 0.982 vs S7.5 0.945（+0.037）系精排换代 + GT 扩容双重效应，向量重排 > BM25 重排 0.011（S7.5 两列持平，S9 向量重排反超）。向量初检 0.876 低于 BM25 初检 0.943 系预期表现——BM25 在关键词密集型 query 上仍有优势（"第一次来北京，经典必看""短半天，快速逛"这类无实体名 query 向量初检 recall 低），dense-only 向量检索短 query 场景特征。
+
+**(2) 流式延迟逐条——权威原文：s9_sse_latency.txt 行 9-14**
+
+```
+请求                 |     首帧processing(ms) |      done总时延(ms) |         状态 | 首帧key        |      帧总数
+------------------------------------------------------------------------------------------
+SSE-1 杭州→成都        |                   45 |            36870 |         OK | init         |        7
+SSE-2 杭州→北京        |                   83 |            44929 |         OK | init         |        7
+SSE-3 杭州→西安        |                   70 |            32225 |         OK | init         |        7
+------------------------------------------------------------------------------------------
+```
+
+→ 口径说明（s9_sse_latency.txt L3 原文）："预热事实：正式测量前已跑 1 次预热请求完成 BGE-M3 + reranker 首次懒加载（不计入数字）"。首帧 processing 时延（45-83ms）与 LLM 无关（纯 Python + network 启动）；done 帧总时延（32-45s）含真实 LLM 生成耗时（FAST=qwen4-35b-a3b / STRONG=deepseek-reasoner）；超时上限 300s。三条全 OK、帧数 7、首帧 key=init。
+
+**(3) 检出率细分口径——权威原文：s9_validator.txt（现场读盘）**
+
+s9_validator.txt L6：`collected 64 items`；L73：`64 passed in 0.17s`。
+
+分三组计数：
+- **错例类（Fail）：40 条全检出 → 100%**
+  - TestRuleABudgetFail（预算规则 A 错例）：16 条（L8-23，test_A_F01~F16，全 PASSED）
+  - TestRuleBTimeFail（时间规则 B 错例）：14 条（L34-47，test_B_F01~F14，全 PASSED）
+  - TestRuleCRouteFail（行程规则 C 错例）：10 条（L54-63，test_C_F01~F10，全 PASSED）
+  - 小计：16 + 14 + 10 = 40 条，全 PASSED → 40/40 检出 ✓
+
+- **正例类（Pass）：20 条全零误报 → 0%**
+  - TestRuleABudgetPass（预算规则 A 正例）：10 条（L24-33，test_A_P01~P10，全 PASSED）
+  - TestRuleBTimePass（时间规则 B 正例）：6 条（L48-53，test_B_P01~P06，全 PASSED）
+  - TestRuleCRoutePass（行程规则 C 正例）：4 条（L64-67，test_C_P01~P04，全 PASSED）
+  - 小计：10 + 6 + 4 = 20 条，全 PASSED → 0/20 误报 ✓
+
+- **独立断言：4 条全通过**（L68-71）
+  - test_intercity_counted_once PASSED（L68）
+  - test_rule_c_boundary_equal PASSED（L69）
+  - test_rule_c_boundary_just_over PASSED（L70）
+  - test_final_stats PASSED（L71）
+  - 小计：4 条 ✓
+
+- **总计**：40（错例）+ 20（正例）+ 4（独立断言）= 64 items（L6），64 passed（L73），与 S3 节口径完全一致 ✓
+
+**(4) 全量 pytest——权威原文：s9_pytest_full.txt L132**
+
+```
+======================= 123 passed in 742.17s (0:12:22) ========================
+```
+
+基线不破判定：passed count 123 = S8.5 基线（s85_pytest_full.txt L132）一致 ✓
+
+**(5) 帧证据文件——Get-Item 现场读盘**
+
+| 文件 | 字节数（现场实测） | 首行 data: 可见 |
+|---|---|---|
+| s9_sse_frames_sse1.txt | 5446 | ✅ |
+| s9_sse_frames_sse2.txt | 5817 | ✅ |
+| s9_sse_frames_sse3.txt | 6072 | ✅ |
+
+**(6) 向量引擎懒加载耗时——s9_recall5.txt 逐字原文**
+
+BGE-M3 init + warmup（L286-287）：`[destination_db] BGE-M3 init + warmup dim=1024 耗时=14.22s`
+bge-reranker-base 加载（L36）：`[destination_db] bge-reranker-base 加载成功 耗时=7.17s`
+
+**踩坑 → 学到**
+
+- **坑 1**（Windows select 不支持 pipe → 静默超时）：初始方案用 `select.select([pipe_fd], [], [], 0.5)` 配合监控线程做超时控制——但 Windows 上 select 只支持 socket，不支持 pipe fd，`ValueError` 被 except 静默吞掉 → 超时机制完全失效、脚本挂死 curl.exe。→ **规律：Windows 上对 subprocess.PIPE 做非阻塞 IO 不能用 select，必须用"读线程（daemon 线程阻塞 read(1)）+ queue.Queue"模式，主循环 q.get(timeout=0.5) 收字节，每次醒来查累计耗时手动 kill。这个模式在 macOS/Linux/Windows 三端都稳定**
+- **坑 2**（eval_recall.py 性能翻倍 + 数据来源混乱）：v1 方案里 `_run_all_cities()` 已完整评测 5 城（evaluate_city × 5 次），但 `_print_per_city()` 内部又对每城重跑 evaluate_city 再打印——每版 rerank 次数翻倍（31 query × 2 版 = 62 次变 124 次），且逐城打印数字来自第二遍运行、汇总表用的是第一遍，评测脚本不允许这种松散。→ **规律：离线评测脚本必须把"跑数据"和"打印数据"严格分开——一个函数跑全量收集 details_dict（单一事实源），另一个纯打印函数只消费传入数据、内部禁止调用评测函数。这样性能翻倍消除、数字来源唯一、调试时只跑数据也能复用 details_dict**
+- **坑 3**（GT 校验 AST vs exec 变量泄漏）：v1 校验脚本用 `exec(source.split('def evaluate_city')[0])` 提取 GROUND_TRUTH，但 eval_recall.py 头部有 `from unittest import mock`——exec 执行后 mock 挂在 eval() 的局部作用域但 GROUND_TRUTH 在 module 顶层声明方式下可能被 exec 上下文正确捕获，也可能因 split 切到的边界位置不准（class/assign 上下文不同）导致变量泄漏或覆盖。AST 精确提取（ast.parse → ast.walk → ast.Assign → ast.Name.id == "GROUND_TRUTH" → ast.literal_eval）是真正可靠的方式，不需要运行任何 Python 代码、零副作用。→ **规律：从源码提取常量/数据结构做校验时，优先 AST 方式——零副作用、不执行任何代码、精确匹配语义边界；exec/split 是万不得已才用的备选**
+
+**证据入库清单**
+
+必入库（git add 范围）：
+1. eval_recall.py（修改）
+2. s9_sse_timing.py（新增）
+3. docs/milestones.md（本节）
+4. docs/evaluation/s9_metrics.md（三数字文档，草稿 2 写入后）
+5. s9_recall5.txt（Recall@5 双版对比原文）
+6. s9_sse_latency.txt（流式延迟原始数字）
+7. s9_sse_frames_sse1.txt / s9_sse_frames_sse2.txt / s9_sse_frames_sse3.txt（帧证据）
+8. s9_validator.txt（检出率）
+9. s9_pytest_full.txt（全量 pytest）
+10. s9_sse_latency.json（可选，机器可读）
+
+**不入库**：GT 校验一次性脚本 `_s9_gt_verify.py`（运行后删除，仅留输出结论 missing [] / 总引用 62 / 去重 34）
+
+---

@@ -1,0 +1,32 @@
+[
+  {
+    "label": "SSE-1 杭州→成都 d=5 p=2 b=8000",
+    "url": "http://127.0.0.1:5000/api/stream?origin=%E6%9D%AD%E5%B7%9E&destination=%E6%88%90%E9%83%BD&days=5&people=2&total_budget=8000",
+    "first_processing_ms": 45,
+    "done_ms": 36870,
+    "first_key": "init",
+    "frames_total": 7,
+    "error": null,
+    "start_ms": 1796604567139
+  },
+  {
+    "label": "SSE-2 杭州→北京 d=3 p=1 b=5000",
+    "url": "http://127.0.0.1:5000/api/stream?origin=%E6%9D%AD%E5%B7%9E&destination=%E5%8C%97%E4%BA%AC&days=3&people=1&total_budget=5000",
+    "first_processing_ms": 83,
+    "done_ms": 44929,
+    "first_key": "init",
+    "frames_total": 7,
+    "error": null,
+    "start_ms": 1796604604072
+  },
+  {
+    "label": "SSE-3 杭州→西安 d=4 p=2 b=10000",
+    "url": "http://127.0.0.1:5000/api/stream?origin=%E6%9D%AD%E5%B7%9E&destination=%E8%A5%BF%E5%AE%89&days=4&people=2&total_budget=10000",
+    "first_processing_ms": 70,
+    "done_ms": 32225,
+    "first_key": "init",
+    "frames_total": 7,
+    "error": null,
+    "start_ms": 1796604649061
+  }
+]
