@@ -4,11 +4,13 @@
 
 **输入出发地、目的地、天数、人数和总预算，得到一份经过规则校验的多日行程，以及配套的双语图文导览和语音——生成过程全程流式可见。**
 
-!https://img.shields.io/badge/License-MIT-blue.svg
-!https://img.shields.io/badge/Flask-SSE%20Streaming-green.svg
-!https://img.shields.io/badge/LangGraph-State%20Machine-orange.svg
-!https://img.shields.io/badge/RAG-FAISS%20%2B%20BGE--M3-purple.svg
-!https://img.shields.io/badge/LLM-Mock%20%2F%20Real%20Dual--Route-red.svg
+<p>
+  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License"/>
+  <img src="https://img.shields.io/badge/Flask-SSE%20Streaming-green.svg" alt="Flask"/>
+  <img src="https://img.shields.io/badge/LangGraph-State%20Machine-orange.svg" alt="LangGraph"/>
+  <img src="https://img.shields.io/badge/RAG-FAISS%20%2B%20BGE--M3-purple.svg" alt="RAG"/>
+  <img src="https://img.shields.io/badge/LLM-Mock%20%2F%20Real%20Dual--Route-red.svg" alt="LLM"/>
+</p>
 
 </div>
 
