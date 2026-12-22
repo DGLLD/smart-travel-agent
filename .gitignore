@@ -1,0 +1,6 @@
+storage/
+.env
+__pycache__/
+*.pyc
+.screenshots/
+docs/evaluation/

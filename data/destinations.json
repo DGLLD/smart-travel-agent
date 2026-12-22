@@ -1,0 +1,663 @@
+{
+  "version": "1.0",
+  "description": "舟游 S6 目的地知识库（轻量 RAG 存储 + 在库校验）",
+  "cities": [
+    {
+      "city": "成都",
+      "city_en": "Chengdu",
+      "aliases": ["cdu", "chengdu", "蓉城", "天府之国"],
+      "coords": {"lat": 30.6586, "lng": 104.0648},
+      "spots": [
+        {
+          "name": "成都大熊猫繁育研究基地",
+          "name_en": "Chengdu Research Base of Giant Panda Breeding",
+          "category": "亲子教育",
+          "ticket": 55,
+          "duration_h": 4,
+          "lat": 30.7308,
+          "lng": 104.1446,
+          "data_source": {
+            "ticket": "panda.org.cn 景区官网票务页（2026）",
+            "duration": "opentravelguide.com: 3-4h",
+            "coord": "高德地图 ditu.amap.com: 30.7308,104.1446"
+          },
+          "intro_cn": "成都大熊猫繁育研究基地位于四川省成都市成华区熊猫大道1375号，始建于1987年，占地面积约1500亩，是世界著名的大熊猫繁育科研机构，也是全球最大的大熊猫人工繁育基地之一。基地以大熊猫繁育、科研、教育为核心，饲养有大熊猫、小熊猫等珍稀动物，游客可近距离观赏大熊猫的日常生活。",
+          "intro_en": "Located at 1375 Panda Avenue, Chenghua District, Chengdu, the Chengdu Research Base of Giant Panda Breeding was founded in 1987 and covers about 1,500 mu. It is one of the world's leading giant panda breeding and research institutions, and the largest artificial breeding base for giant pandas globally.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "宽窄巷子历史文化区",
+          "name_en": "Kuan Zhai Alley Historical District",
+          "category": "历史文化",
+          "ticket": 0,
+          "duration_h": 3,
+          "lat": 30.6701,
+          "lng": 104.0563,
+          "data_source": {
+            "ticket": "成都本地宝（街区免费）",
+            "duration": "大众点评: 2-3h",
+            "coord": "高德地图: 30.6701,104.0563"
+          },
+          "intro_cn": "宽窄巷子是成都最具代表性的历史文化街区，由宽巷子、窄巷子和井巷子三条平行排列的老式街道及四合院落群组成，是成都市三大历史文化保护区之一。街区保留了清代四川民居的典型风貌，融合了明清建筑特色，现已成为成都最热门的历史文化旅游目的地。",
+          "intro_en": "Kuan Zhai Alley is the most representative historical and cultural district in Chengdu, composed of three parallel lanes — Kuan Alley, Zhai Alley and Jing Alley — with traditional courtyard houses.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "锦里古街",
+          "name_en": "Jinli Ancient Street",
+          "category": "美食文化",
+          "ticket": 0,
+          "duration_h": 2,
+          "lat": 30.6589,
+          "lng": 104.0191,
+          "data_source": {
+            "ticket": "成都本地宝（街区免费）",
+            "duration": "大众点评: 1.5-2h",
+            "coord": "高德地图: 30.6589,104.0191"
+          },
+          "intro_cn": "锦里古街位于成都市武侯祠大街中段，紧邻武侯祠博物馆，是一条以三国文化为背景的商业街。全长约350米，街道两侧保留着清末民初的川西民居风格，汇集了成都传统小吃、民俗文化店铺和酒吧。",
+          "intro_en": "Jinli Ancient Street is located in the middle of Wuhouci Street in Chengdu, adjacent to Wuhou Shrine Museum. It is a commercial street themed around Three Kingdoms culture.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "武侯祠博物馆",
+          "name_en": "Wuhou Shrine Museum",
+          "category": "历史博物馆",
+          "ticket": 50,
+          "duration_h": 2,
+          "lat": 30.6608,
+          "lng": 104.0410,
+          "data_source": {
+            "ticket": "成都本地宝（2026旺季50元）",
+            "duration": "chinafortravelers: 90分钟",
+            "coord": "高德地图: 30.6608,104.0410"
+          },
+          "intro_cn": "武侯祠博物馆位于成都市武侯区武侯祠大街231号，始建于公元223年，是中国唯一一座君臣合祀祠庙，也是世界上影响最大的三国遗迹博物馆。博物馆由刘备殿、武侯祠、惠陵（刘备墓）三部分组成，馆藏三国文物近千件。",
+          "intro_en": "Wuhou Shrine Museum at 231 Wuhouci Street, Wuhou District, Chengdu, founded in 223 AD, is the only shrine in China where a ruler and his minister are worshipped together.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "杜甫草堂",
+          "name_en": "Du Fu Thatched Cottage Museum",
+          "category": "历史博物馆",
+          "ticket": 50,
+          "duration_h": 2,
+          "lat": 30.6446,
+          "lng": 104.0214,
+          "data_source": {
+            "ticket": "成都本地宝（旺季50元）",
+            "duration": "成都本地宝: 约2h",
+            "coord": "高德地图: 30.6446,104.0214"
+          },
+          "intro_cn": "杜甫草堂位于成都市青羊区青华路37号，是唐代诗人杜甫流寓成都时的故居。草堂始建于公元760年，后人为纪念杜甫而多次修葺扩建。博物馆占地约300亩，珍藏有各类杜甫诗稿版本、名家字画、清代石刻等文物。",
+          "intro_en": "Du Fu Thatched Cottage at 37 Qinghua Road, Qingyang District, Chengdu, was the former residence of the Tang Dynasty poet Du Fu when he lived in Chengdu.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "都江堰景区",
+          "name_en": "Dujiangyan Irrigation Scenic Area",
+          "category": "世界文化遗产",
+          "ticket": 80,
+          "duration_h": 4,
+          "lat": 30.9962,
+          "lng": 103.6211,
+          "data_source": {
+            "ticket": "成都本地宝（旺季80元）",
+            "duration": "成都本地宝: 3-4h",
+            "coord": "高德地图: 30.9962,103.6211"
+          },
+          "intro_cn": "都江堰位于四川省成都市都江堰市城西，坐落在成都平原西部的岷江上，始建于秦昭王末年（约公元前256年），是蜀郡太守李冰父子在前人基础上组织修建的大型水利工程。两千多年来一直发挥着防洪灌溉的作用，使成都平原成为沃野千里的\"天府之国\"，2000年被联合国教科文组织列入\"世界文化遗产\"名录。",
+          "intro_en": "Dujiangyan Irrigation System, located in Dujiangyan City, Chengdu, was built around 256 BC by Li Bing and his son. It is the oldest existing large-scale water conservancy project in the world still in use, and was inscribed on the UNESCO World Heritage List in 2000.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "青城山",
+          "name_en": "Mount Qingcheng",
+          "category": "自然景观",
+          "ticket": 80,
+          "duration_h": 5,
+          "lat": 30.9058,
+          "lng": 103.5200,
+          "data_source": {
+            "ticket": "成都本地宝（旺季80元）",
+            "duration": "成都本地宝: 4-6h",
+            "coord": "高德地图: 30.9058,103.5200"
+          },
+          "intro_cn": "青城山位于四川省成都市都江堰市西南，主峰海拔1260米，分为前山和后山两大景区。青城山是中国道教发祥地之一，东汉顺帝汉安二年（公元143年），\"天师\"张陵来到青城山，创立\"五斗米道\"，青城山遂成为道教的祖庭。2000年作为都江堰的扩展项目列入世界文化遗产名录。",
+          "intro_en": "Mount Qingcheng, southwest of Dujiangyan City, Chengdu, has a main peak of 1,260 meters. It is one of the birthplaces of Chinese Taoism and was inscribed as an extension of the Dujiangyan World Heritage Site in 2000.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "春熙路",
+          "name_en": "Chunxi Road Pedestrian Street",
+          "category": "购物商圈",
+          "ticket": 0,
+          "duration_h": 3,
+          "lat": 30.6553,
+          "lng": 104.0810,
+          "data_source": {
+            "ticket": "成都本地宝（街区免费）",
+            "duration": "成都本地宝: 约3h",
+            "coord": "高德地图: 30.6553,104.0810"
+          },
+          "intro_cn": "春熙路是成都市锦江区的著名商业步行街，始建于1924年，是成都最繁华的市中心商圈。全长约1.1公里，以商业文化、美食娱乐为核心，汇集了众多大型商场、品牌旗舰店和特色小吃店。",
+          "intro_en": "Chunxi Road is a famous commercial pedestrian street in Jinjiang District, Chengdu, built in 1924. It is the busiest downtown commercial district of Chengdu.",
+          "source_url": "",
+          "fetched_at": ""
+        }
+      ]
+    },
+
+    {
+      "city": "北京",
+      "city_en": "Beijing",
+      "aliases": ["bj", "beijing", "帝都", "peking"],
+      "coords": {"lat": 39.9042, "lng": 116.4074},
+      "spots": [
+        {
+          "name": "故宫博物院",
+          "name_en": "The Palace Museum",
+          "category": "历史博物馆",
+          "ticket": 60,
+          "duration_h": 5,
+          "lat": 39.9163,
+          "lng": 116.3972,
+          "data_source": {
+            "ticket": "dpm.org.cn 故宫官网（旺季60元/淡季40元，取旺季）",
+            "duration": "故宫导览页: 4-5h",
+            "coord": "高德地图: 39.9163,116.3972"
+          },
+          "intro_cn": "故宫博物院位于北京市东城区景山前街4号，是中国明清两代的皇家宫殿，旧称紫禁城，是世界上现存规模最大、保存最为完整的木质结构古建筑之一。1925年10月10日故宫博物院正式成立，拥有藏品总数超过186万件。1987年被联合国教科文组织列入世界文化遗产名录。",
+          "intro_en": "The Palace Museum at 4 Jingshan Front Street, Dongcheng District, Beijing, served as the imperial palace for the Ming and Qing dynasties. Formerly known as the Forbidden City, it is the largest and best-preserved wooden architecture complex in the world, and was inscribed on the UNESCO World Heritage List in 1987.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "八达岭长城",
+          "name_en": "Badaling Great Wall",
+          "category": "世界文化遗产",
+          "ticket": 40,
+          "duration_h": 4,
+          "lat": 40.3587,
+          "lng": 116.0208,
+          "data_source": {
+            "ticket": "北京本地宝（旺季40元）",
+            "duration": "Tripadvisor: 3-4h",
+            "coord": "高德地图: 40.3587,116.0208"
+          },
+          "intro_cn": "八达岭长城位于北京市延庆区军都山关沟古道北口，是明长城中保存最好的一段，也是最具代表性的一段。八达岭长城始建于明朝弘治十八年（公元1505年），是明代长城的精华地段。1987年作为长城的组成部分列入世界文化遗产名录。",
+          "intro_en": "Badaling Great Wall at the northern entrance of Guangu Ancient Road, Jundu Mountain, Yanqing District, Beijing, is the best-preserved and most representative section of the Ming Dynasty Great Wall. It was inscribed on the UNESCO World Heritage List in 1987 as part of the Great Wall.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "天坛公园",
+          "name_en": "Temple of Heaven Park",
+          "category": "世界文化遗产",
+          "ticket": 15,
+          "duration_h": 2,
+          "lat": 39.8822,
+          "lng": 116.4066,
+          "data_source": {
+            "ticket": "故宫官网链接（公园门票15元）",
+            "duration": "北京本地宝: 1.5-2h",
+            "coord": "高德地图: 39.8822,116.4066"
+          },
+          "intro_cn": "天坛公园位于北京市东城区天坛东里甲1号，始建于明永乐十八年（公元1420年），是明清两代皇帝祭天、祈谷的场所。公园是中国现存最大的古代祭祀性建筑群，占地约273万平方米。1998年被联合国教科文组织列入世界文化遗产名录。",
+          "intro_en": "Temple of Heaven Park at 1A Tiantan Dongli, Dongcheng District, Beijing, built in 1420, was where Ming and Qing emperors worshipped heaven and prayed for good harvests. It is the largest existing ancient sacrificial architectural complex in China, and was inscribed on the UNESCO World Heritage List in 1998.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "颐和园",
+          "name_en": "Summer Palace",
+          "category": "世界文化遗产",
+          "ticket": 30,
+          "duration_h": 4,
+          "lat": 39.9996,
+          "lng": 116.2755,
+          "data_source": {
+            "ticket": "北京本地宝（旺季30元/淡季20元，取旺季）",
+            "duration": "颐和园官网: 3-4h",
+            "coord": "高德地图: 39.9996,116.2755"
+          },
+          "intro_cn": "颐和园位于北京市海淀区新建宫门路19号，是中国清朝时期的皇家园林，前身为清漪园，始建于公元1750年。颐和园是保存最完整的一座皇家行宫御苑，被誉为\"皇家园林博物馆\"。1998年被联合国教科文组织列入世界文化遗产名录。",
+          "intro_en": "Summer Palace at 19 Xinjian Gongmen Road, Haidian District, Beijing, is a royal garden of the Qing Dynasty. Originally built as the Garden of Clear Ripples in 1750, it is the best-preserved royal garden resort in China, and was inscribed on the UNESCO World Heritage List in 1998.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "恭王府",
+          "name_en": "Prince Gong's Mansion",
+          "category": "历史博物馆",
+          "ticket": 40,
+          "duration_h": 3,
+          "lat": 39.9455,
+          "lng": 116.3740,
+          "data_source": {
+            "ticket": "pgm.org.cn 恭王府官网（2026公告40元）",
+            "duration": "国旅北京攻略: 2.5-3h",
+            "coord": "高德地图: 39.9455,116.3740"
+          },
+          "intro_cn": "恭王府位于北京市西城区前海西街17号，是清代规模最大的一座王府，曾先后作为和珅、永璘的宅邸。1851年恭亲王奕訢成为宅子的主人，恭王府的名称也因此得来。恭王府是中国现存王府中保存最完整的一座，2012年被列入国家5A级旅游景区。",
+          "intro_en": "Prince Gong's Mansion at 17 Qianhai West Street, Xicheng District, Beijing, is the largest preserved royal mansion from the Qing Dynasty. It was successively the residence of Heshen and Yonglin, and got its present name when Prince Gong Yixin became its owner in 1851.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "圆明园遗址公园",
+          "name_en": "Yuanmingyuan Ruins Park",
+          "category": "历史遗址",
+          "ticket": 10,
+          "duration_h": 4,
+          "lat": 40.0097,
+          "lng": 116.2971,
+          "data_source": {
+            "ticket": "yuanmingyuanpark.cn 圆明园官网（10元）",
+            "duration": "携程攻略: 3-4h",
+            "coord": "高德地图: 40.0097,116.2971"
+          },
+          "intro_cn": "圆明园遗址公园位于北京市海淀区清华西路28号，是清代大型皇家园林，由圆明园、绮春园、长春园组成，也称\"圆明三园\"。圆明园始建于康熙四十六年（公元1707年），被誉为\"万园之园\"。1860年英法联军、1900年八国联军先后两次焚毁。2010年被列入国家5A级旅游景区。",
+          "intro_en": "Yuanmingyuan Ruins Park at 28 Tsinghua West Road, Haidian District, Beijing, was a large imperial garden of the Qing Dynasty, composed of three gardens: Yuanmingyuan, Qichunyuan and Changchunyuan. Built in 1707 and known as the \"Garden of Gardens\", it was burned down by the Anglo-French Expeditionary Force in 1860 and by the Eight-Nation Alliance in 1900.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "王府井步行街",
+          "name_en": "Wangfujing Pedestrian Street",
+          "category": "购物商圈",
+          "ticket": 0,
+          "duration_h": 2,
+          "lat": 39.9147,
+          "lng": 116.4108,
+          "data_source": {
+            "ticket": "北京本地宝（街区免费）",
+            "duration": "去哪儿攻略: 2h",
+            "coord": "高德地图: 39.9147,116.4108"
+          },
+          "intro_cn": "王府井步行街位于北京市东城区王府井大街，是北京最著名的商业街之一，全长约1200米。历史上王府井就是北京最繁华的商业区，如今已成为集购物、美食、文化、娱乐为一体的综合性商业街区。",
+          "intro_en": "Wangfujing Pedestrian Street at Wangfujing Street, Dongcheng District, Beijing, is one of the most famous commercial streets in Beijing, about 1,200 meters long. Historically the busiest commercial area of Beijing.",
+          "source_url": "",
+          "fetched_at": ""
+        }
+      ]
+    },
+
+    {
+      "city": "西安",
+      "city_en": "Xi'an",
+      "aliases": ["xa", "xian", "长安", "古都"],
+      "coords": {"lat": 34.3416, "lng": 108.9398},
+      "spots": [
+        {
+          "name": "秦始皇兵马俑博物馆",
+          "name_en": "Museum of Qin Terracotta Warriors and Horses",
+          "category": "世界文化遗产",
+          "ticket": 120,
+          "duration_h": 3,
+          "lat": 34.3844,
+          "lng": 109.2786,
+          "data_source": {
+            "ticket": "bmy.com.cn 秦始皇帝陵博物院官网（通票120元含兵马俑+丽山园）",
+            "duration": "博物院导览页: 兵马俑1.5h+丽山园1.5h，合计3h",
+            "coord": "高德地图: 34.3844,109.2786"
+          },
+          "intro_cn": "秦始皇兵马俑博物馆位于陕西省西安市临潼区秦陵北路，是秦始皇陵的陪葬坑，距秦始皇陵封土约1.5公里。兵马俑始建于公元前246年，是世界第八大奇迹，1987年被联合国教科文组织列入世界文化遗产名录。已发掘的三个俑坑共有陶俑、陶马约8000件。",
+          "intro_en": "Museum of Qin Terracotta Warriors and Horses at Qinling North Road, Lintong District, Xi'an, Shaanxi, is the subsidiary pit of the Mausoleum of the First Emperor of Qin, about 1.5 km from the emperor's tomb. Built in 246 BC, it is one of the Eight Wonders of the World and was inscribed on the UNESCO World Heritage List in 1987.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "大雁塔",
+          "name_en": "Giant Wild Goose Pagoda",
+          "category": "历史文化",
+          "ticket": 40,
+          "duration_h": 2,
+          "lat": 34.2217,
+          "lng": 108.9650,
+          "data_source": {
+            "ticket": "西安本地宝（40元）",
+            "duration": "去哪儿攻略: 1.5-2h",
+            "coord": "高德地图: 34.2217,108.9650"
+          },
+          "intro_cn": "大雁塔位于陕西省西安市雁塔区大慈恩寺内，是唐代高僧玄奘法师奉唐高宗李治之命建造，用于收藏从天竺取回的佛经。大雁塔始建于公元652年，原为五层砖塔，后增建至七层，塔高64.5米。2001年被列入世界文化遗产名录。",
+          "intro_en": "Giant Wild Goose Pagoda inside Daci'en Temple, Yanta District, Xi'an, was built by the Tang Dynasty monk Xuanzang in 652 AD to store Buddhist scriptures brought back from India by the monk. Originally five stories, it was expanded to seven stories, standing 64.5 meters tall.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "西安城墙",
+          "name_en": "Xi'an City Wall",
+          "category": "世界文化遗产",
+          "ticket": 54,
+          "duration_h": 3,
+          "lat": 34.2617,
+          "lng": 108.9466,
+          "data_source": {
+            "ticket": "古城墙官网（54元）",
+            "duration": "古城墙官网: 骑行2-3h",
+            "coord": "高德地图: 34.2617,108.9466"
+          },
+          "intro_cn": "西安城墙是中国现存规模最大、保存最完整的古代城垣，建于明洪武三年至洪武十一年（公元1370-1378年），是在唐代皇城基础上扩建而成。城墙周长13.74公里，高12米，顶宽12-14米。城墙上可骑自行车游览，2001年被列入世界文化遗产名录。",
+          "intro_en": "Xi'an City Wall is the largest and best-preserved ancient city wall in China, built between 1370 and 1378 during the Hongwu period of the Ming Dynasty. It was expanded on the basis of the Tang Dynasty imperial city wall, with a circumference of 13.74 km.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "华清宫",
+          "name_en": "Huaqing Palace",
+          "category": "历史遗址",
+          "ticket": 120,
+          "duration_h": 3,
+          "lat": 34.3614,
+          "lng": 109.2106,
+          "data_source": {
+            "ticket": "去哪儿攻略（含骊山套票120元）⚠️ 建议抽验",
+            "duration": "去哪儿攻略: 2-3h",
+            "coord": "高德地图: 34.3614,109.2106"
+          },
+          "intro_cn": "华清宫位于陕西省西安市临潼区华清路38号，唐代称为汤泉宫、温泉宫，是唐玄宗与杨贵妃的爱情圣地。华清宫始建于周代，作为历代帝王游幸的别宫。1936年西安事变旧址，华清池五间厅。2015年被列入世界文化遗产名录（作为丝绸之路起点的一部分）。",
+          "intro_en": "Huaqing Palace at 38 Huaqing Road, Lintong District, Xi'an, was known as Hot Spring Palace in the Tang Dynasty. It was the sacred site of the love story between Emperor Xuanzong of Tang and Lady Yang Guifei.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "钟鼓楼",
+          "name_en": "Bell and Drum Tower",
+          "category": "历史文化",
+          "ticket": 30,
+          "duration_h": 2,
+          "lat": 34.2596,
+          "lng": 108.9403,
+          "data_source": {
+            "ticket": "wwj.xa.gov.cn 西安市文物局2026公告（施工期间15元/单楼，正常30元）",
+            "duration": "去哪儿攻略: 1-2h",
+            "coord": "高德地图: 34.2596,108.9403"
+          },
+          "intro_cn": "西安钟鼓楼位于陕西省西安市中心，是明代古建筑群，建于明洪武年间（公元1384年），是中国现存最大、保存最完整的古代钟鼓楼。钟楼位于城内东西南北四条大街的交汇处，鼓楼在其西侧。",
+          "intro_en": "Bell and Drum Tower in central Xi'an is a Ming Dynasty architectural complex built in 1384. It is the largest and best-preserved ancient Bell and Drum Tower in China.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "回民街",
+          "name_en": "Muslim Quarter Street",
+          "category": "美食文化",
+          "ticket": 0,
+          "duration_h": 2,
+          "lat": 34.2596,
+          "lng": 108.9377,
+          "data_source": {
+            "ticket": "去哪儿攻略（街区免费）",
+            "duration": "西安本地宝: 约2h",
+            "coord": "高德地图: 34.2596,108.9377"
+          },
+          "intro_cn": "回民街位于陕西省西安市碑林区北院门，是西安著名的美食文化街区，北院门、西羊市、大皮院、化觉巷共同组成。回民街保留着浓郁的穆斯林文化，汇集了肉夹馍、羊肉泡馍、凉皮等西安特色小吃。",
+          "intro_en": "Muslim Quarter Street at Beiyuanmen, Beilin District, Xi'an, is a famous food and cultural district. Together with Xiyangshi, Dapiyuan and Huajue Lane, it preserves rich Muslim culture and features local delicacies.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "大明宫国家遗址公园",
+          "name_en": "Daming Palace National Heritage Park",
+          "category": "世界文化遗产",
+          "ticket": 60,
+          "duration_h": 4,
+          "lat": 34.2650,
+          "lng": 108.9680,
+          "data_source": {
+            "ticket": "西安本地宝（旺季60元）",
+            "duration": "去哪儿攻略: 3-4h",
+            "coord": "高德地图: 34.2650,108.9680"
+          },
+          "intro_cn": "大明宫国家遗址公园位于陕西省西安市新城区，是唐代长安城中最宏伟的皇家宫殿群，始建于公元634年，是唐高宗李治为其父李世民修建的夏宫。大明宫周长约7.6公里，是北京紫禁城的4.5倍。2014年列入世界文化遗产名录。",
+          "intro_en": "Daming Palace National Heritage Park in Xincheng District, Xi'an, was the most magnificent imperial palace complex in Chang'an, capital of the Tang Dynasty. Built in 634 AD, its perimeter was about 7.6 km, 4.5 times that of the Forbidden City.",
+          "source_url": "",
+          "fetched_at": ""
+        }
+      ]
+    },
+
+    {
+      "city": "杭州",
+      "city_en": "Hangzhou",
+      "aliases": ["hz", "hangzhou", "临安", "钱塘"],
+      "coords": {"lat": 30.2741, "lng": 120.1551},
+      "spots": [
+        {
+          "name": "西湖景区",
+          "name_en": "West Lake Scenic Area",
+          "category": "世界文化遗产",
+          "ticket": 0,
+          "duration_h": 4,
+          "lat": 30.2590,
+          "lng": 120.1300,
+          "data_source": {
+            "ticket": "西湖景区官网（免费）",
+            "duration": "杭州本地宝: 3-5h",
+            "coord": "高德地图: 30.2590,120.1300"
+          },
+          "intro_cn": "西湖位于浙江省杭州市西湖区龙井路1号，是中国大陆主要的观赏性淡水湖泊之一，也是现今《世界遗产名录》中少数几个湖泊类文化遗产之一。西湖三面环山，面积约6.39平方公里，湖体轮廓呈近椭圆形。2011年被列入世界文化遗产名录。",
+          "intro_en": "West Lake at 1 Longjing Road, Xihu District, Hangzhou, is one of the major ornamental freshwater lakes in mainland China, and one of the few lake-type cultural heritages on the UNESCO World Heritage List. Inscribed in 2011.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "灵隐飞来峰景区",
+          "name_en": "Lingyin Feilaifeng Scenic Area",
+          "category": "历史文化",
+          "ticket": 0,
+          "duration_h": 2,
+          "lat": 30.2394,
+          "lng": 120.1012,
+          "data_source": {
+            "ticket": "2025.12 起杭州市政府通告：灵隐飞来峰景区（含灵隐寺）免票",
+            "duration": "杭州本地宝: 2h",
+            "coord": "高德地图: 30.2394,120.1012"
+          },
+          "intro_cn": "灵隐飞来峰景区位于浙江省杭州市西湖区法云弄1号，与灵隐寺融为一体，是杭州最早的佛教建筑群之一。飞来峰造像始于五代后周显德元年（公元954年），是中国江南为数不多的石窟艺术遗迹。2013年被列入第七批全国重点文物保护单位。",
+          "intro_en": "Lingyin Feilaifeng Scenic Area at 1 Fayunong, Xihu District, Hangzhou, together with Lingyin Temple, is one of the earliest Buddhist architectural complexes in Hangzhou.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "杭州博物馆",
+          "name_en": "Hangzhou Museum",
+          "category": "历史博物馆",
+          "ticket": 0,
+          "duration_h": 2,
+          "lat": 30.2372,
+          "lng": 120.1689,
+          "data_source": {
+            "ticket": "杭州博物馆官网（免费开放，需预约）",
+            "duration": "大众点评: 约2h",
+            "coord": "高德地图: 30.2372,120.1689"
+          },
+          "intro_cn": "杭州博物馆位于浙江省杭州市上城区粮道山18号，是一座以杭州历史文化为主题的综合性博物馆，建于2001年。博物馆馆藏文物超过1.2万件，涵盖了从新石器时代到民国时期的各类杭州地方历史文物。",
+          "intro_en": "Hangzhou Museum at 18 Liangdaoshan, Shangcheng District, Hangzhou, is a comprehensive museum themed around Hangzhou's history and culture, established in 2001.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "西溪国家湿地公园",
+          "name_en": "Xixi National Wetland Park",
+          "category": "自然景观",
+          "ticket": 80,
+          "duration_h": 4,
+          "lat": 30.2744,
+          "lng": 120.0781,
+          "data_source": {
+            "ticket": "杭州本地宝（80元含电瓶船）",
+            "duration": "去哪儿攻略: 3-4h",
+            "coord": "高德地图: 30.2744,120.0781"
+          },
+          "intro_cn": "西溪国家湿地公园位于浙江省杭州市余杭区，是中国首个国家湿地公园，总面积约11.5平方公里。湿地内有纵横交错的河港和茂密的芦苇荡，是典型的江南水乡生态湿地。2009年被列入国际重要湿地名录。",
+          "intro_en": "Xixi National Wetland Park in Yuhang District, Hangzhou, is the first national wetland park in China, covering about 11.5 square kilometers. It was listed as an Internationally Important Wetland in 2009.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "天目山",
+          "name_en": "Mount Tianmu",
+          "category": "自然景观",
+          "ticket": 140,
+          "duration_h": 5,
+          "lat": 30.3388,
+          "lng": 119.4364,
+          "data_source": {
+            "ticket": "浙江天目山国家自然保护区官网（大树王景区140元）",
+            "duration": "Trip.com: 3-5h",
+            "coord": "高德地图: 30.3388,119.4364",
+            "note": "临安市，属杭州市行政区划"
+          },
+          "intro_cn": "天目山位于浙江省杭州市临安市，分为东天目和西天目两大景区，主峰仙人顶海拔1506米。天目山是中国重要的自然保护区，生物多样性丰富，被誉为\"植物王国\"。1996年加入联合国教科文组织人与生物圈保护区网络。",
+          "intro_en": "Mount Tianmu in Lin'an City, Hangzhou, Zhejiang, consists of Eastern and Western Tianmu. The main peak Xianren Ding stands at 1,506 meters. It is an important nature reserve in China and was admitted to the UNESCO Man and the Biosphere Programme in 1996.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "千岛湖景区",
+          "name_en": "Qiandao Lake Scenic Area",
+          "category": "自然景观",
+          "ticket": 130,
+          "duration_h": 5,
+          "lat": 29.6087,
+          "lng": 119.0154,
+          "data_source": {
+            "ticket": "Trip.com: 110-136元含电瓶船",
+            "duration": "去哪儿攻略: 4-5h",
+            "coord": "高德地图: 29.6087,119.0154"
+          },
+          "intro_cn": "千岛湖位于浙江省杭州市淳安县，是1959年因新安江水电站建成蓄水而形成的人工湖，因湖中散布着1078个岛屿而得名。千岛湖水面面积573平方公里，是中国大陆面积最大的天然淡水人工湖。2010年被列入国家5A级旅游景区。",
+          "intro_en": "Qiandao Lake in Chun'an County, Hangzhou, was formed in 1959 by the Xin'an River Hydropower Station. Named after its 1,078 islands scattered across the lake, it covers 573 square kilometers and is the largest natural freshwater artificial lake in mainland China.",
+          "source_url": "",
+          "fetched_at": ""
+        }
+      ]
+    },
+
+    {
+      "city": "苏州",
+      "city_en": "Suzhou",
+      "aliases": ["suzhou", "姑苏", "吴中"],
+      "coords": {"lat": 31.2990, "lng": 120.5853},
+      "spots": [
+        {
+          "name": "拙政园",
+          "name_en": "Humble Administrator's Garden",
+          "category": "世界文化遗产",
+          "ticket": 80,
+          "duration_h": 3,
+          "lat": 31.3259,
+          "lng": 120.6299,
+          "data_source": {
+            "ticket": "苏州市文旅局官网公告（旺季80元/淡季70元，取旺季）",
+            "duration": "苏州本地宝: 2.5-3h",
+            "coord": "高德地图: 31.3259,120.6299"
+          },
+          "intro_cn": "拙政园位于江苏省苏州市姑苏区东北街178号，始建于明正德初年（公元1509年），是江南四大古园林之一，也是苏州园林中面积最大的一座。拙政园以水为中心，山水萦绕，厅榭精美，花木繁茂。1997年作为苏州古典园林的代表列入世界文化遗产名录。",
+          "intro_en": "Humble Administrator's Garden at 178 Northeast Street, Gusu District, Suzhou, was built in 1509 during the early Zhengde period of the Ming Dynasty. It is the largest of the Four Famous Classical Gardens of Jiangnan, and was inscribed on the UNESCO World Heritage List in 1997 as a representative of Suzhou Classical Gardens.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "留园",
+          "name_en": "Lingering Garden",
+          "category": "世界文化遗产",
+          "ticket": 55,
+          "duration_h": 3,
+          "lat": 31.3197,
+          "lng": 120.5833,
+          "data_source": {
+            "ticket": "苏发改服价(2019)14号: 旺季55元/淡季45元（取旺季）",
+            "duration": "Trip.com: 2-3h",
+            "coord": "高德地图: 31.3197,120.5833"
+          },
+          "intro_cn": "留园位于江苏省苏州市姑苏区留园路338号，始建于明代万历年间（公元1593年），是江南四大古园林之一。留园以建筑艺术精湛著称，厅堂楼阁、游廊亭台布局精巧。1997年作为苏州古典园林的代表列入世界文化遗产名录。",
+          "intro_en": "Lingering Garden at 338 Liuyuan Road, Gusu District, Suzhou, was built in 1593 during the Wanli period of the Ming Dynasty. It is one of the Four Famous Classical Gardens of Jiangnan.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "狮子林",
+          "name_en": "Lion Grove Garden",
+          "category": "世界文化遗产",
+          "ticket": 40,
+          "duration_h": 2,
+          "lat": 31.3307,
+          "lng": 120.6282,
+          "data_source": {
+            "ticket": "苏州本地宝（旺季40元/淡季30元，取旺季）",
+            "duration": "大众点评: 1.5-2h",
+            "coord": "高德地图: 31.3307,120.6282"
+          },
+          "intro_cn": "狮子林位于江苏省苏州市姑苏区园林路23号，始建于元代至正二年（公元1342年），是江南四大古园林之一。狮子林以假山著称，假山群峰起伏，奇峰怪石千姿百态。1997年作为苏州古典园林的代表列入世界文化遗产名录。",
+          "intro_en": "Lion Grove Garden at 23 Yuanlin Road, Gusu District, Suzhou, was built in 1342 during the Zhizheng period of the Yuan Dynasty. It is one of the Four Famous Classical Gardens of Jiangnan, famous for its rockery.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "虎丘风景名胜区",
+          "name_en": "Huqiu Scenic Area",
+          "category": "历史文化",
+          "ticket": 70,
+          "duration_h": 3,
+          "lat": 31.3430,
+          "lng": 120.5805,
+          "data_source": {
+            "ticket": "苏发改服价(2019)14号: 旺季70元/淡季60元（取旺季）",
+            "duration": "苏州本地宝: 2.5-3h",
+            "coord": "高德地图: 31.3430,120.5805"
+          },
+          "intro_cn": "虎丘风景名胜区位于江苏省苏州市姑苏区虎丘路，已有2500多年历史，素有\"吴中第一名胜\"之称。虎丘山上有著名的虎丘塔（云岩寺塔），建成于北宋建隆二年（公元961年），是中国现存最古老的砖塔之一，也是著名的斜塔。",
+          "intro_en": "Huqiu Scenic Area at Huqiu Road, Gusu District, Suzhou, has a history of over 2,500 years and is known as the \"No. 1 Scenic Spot of Suzhou\". It contains the famous Huqiu Pagoda (Yunyansi Pagoda), built in 961 AD, one of the oldest brick pagodas in China and a famous leaning tower.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "苏州博物馆",
+          "name_en": "Suzhou Museum",
+          "category": "历史博物馆",
+          "ticket": 0,
+          "duration_h": 2,
+          "lat": 31.3272,
+          "lng": 120.6294,
+          "data_source": {
+            "ticket": "szmuseum.com 苏州博物馆官网（免费，需预约）",
+            "duration": "苏州本地宝: 约2h",
+            "coord": "高德地图: 31.3272,120.6294"
+          },
+          "intro_cn": "苏州博物馆位于江苏省苏州市姑苏区东北街204号，成立于1960年，2006年由贝聿铭大师设计的新馆落成开放。博物馆馆藏文物超过4.2万件，以古代艺术品、书画、陶瓷器、青铜器为主，是集现代化馆舍建筑、古建筑与创新山水园林三位一体的综合性博物馆。",
+          "intro_en": "Suzhou Museum at 204 Northeast Street, Gusu District, Suzhou, was founded in 1960 and its new building designed by I.M. Pei opened in 2006. It houses over 42,000 cultural relics.",
+          "source_url": "",
+          "fetched_at": ""
+        },
+        {
+          "name": "周庄古镇",
+          "name_en": "Zhouzhuang Ancient Town",
+          "category": "世界文化遗产",
+          "ticket": 100,
+          "duration_h": 4,
+          "lat": 31.1173,
+          "lng": 120.8358,
+          "data_source": {
+            "ticket": "苏州本地宝（成人日票100元）",
+            "duration": "周庄官网: 3-4h",
+            "coord": "高德地图: 31.1173,120.8358"
+          },
+          "intro_cn": "周庄古镇位于江苏省苏州市昆山市全福路43号，是中国水乡文化和吴地汉文化的瑰宝，有\"中国第一水乡\"之誉。周庄已有900多年历史，古镇内河道纵横，典型的江南水乡风貌，\"小桥流水人家\"的意境展现得淋漓尽致。",
+          "intro_en": "Zhouzhuang Ancient Town at 43 Quanfu Road, Kunshan City, Suzhou, has been known as \"the No. 1 water town in China\". With a history of over 900 years, it features crisscrossing waterways and epitomizes the traditional Jiangnan water town scenery.",
+          "source_url": "",
+          "fetched_at": ""
+        }
+      ]
+    }
+  ]
+}
